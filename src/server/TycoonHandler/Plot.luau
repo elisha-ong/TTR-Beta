@@ -19,14 +19,23 @@ function Plot.new(player, location, tycoonInstance, plotType)
 end
 
 function Plot:Init()
-    local placeHolder = self.Tycoon.Plots:FindFirstChild(self.Location)
+	local placeHolder = self.Tycoon.Plots:WaitForChild(self.Location)
+	if not placeHolder then
+		warn("PlaceHolder not found for: " .. self.Location)
+		return
+	end
+
     local plotModel = ReplicatedStorage.Assets:FindFirstChild(self.Type)
     if not plotModel then
         warn("Plot model not found: " .. self.Type)
         return
     end
 
-    local plotClone = plotModel:Clone()
+	local plotClone = plotModel:Clone()
+	if not plotClone then
+		warn("Plot clone not found: " .. self.Type)
+		return
+	end
     self.PlotInstance = plotClone
     self.PlotInstance.Parent = placeHolder
     self.PlotInstance:PivotTo(placeHolder.CFrame)

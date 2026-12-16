@@ -113,7 +113,12 @@ function Button:UpdateButtonForUpgrade(currentProgression)
     local upgradeInfo = PLOT_UPGRADES[self.Item]
     local buttonModel = self.Instance.Parent
 
-    if not upgradeInfo then return end
+    if not upgradeInfo then
+        if self.Item == "Plot_ExtraLarge" then
+            self:Destroy()
+        end
+        return
+    end
 
     local plotOrder = { "Plot_Small", "Plot_Medium", "Plot_Large", "Plot_ExtraLarge" }
     local currentIndex = table.find(plotOrder, self.Item)
