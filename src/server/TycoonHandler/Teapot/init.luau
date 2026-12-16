@@ -146,6 +146,7 @@ local function applyRandomMutation(self)
 	if mutation.GrowthRateMultiplier then
 		local mult = mutation.GrowthRateMultiplier()
 		self.MutationEffects.GrowthRateMultiplier = mult
+		self.Type = table.clone(self.Type)
 		self.Type.GrowthRate = self.Type.GrowthRate * mult
 	end
 
@@ -210,6 +211,7 @@ function Teapot.FromSerializedData(owner, savedData, fieldInstance)
 				self.CurrentSize = self.Instance.Size
 			end
 			if self.MutationEffects.GrowthRateMultiplier then
+				self.Type = table.clone(self.Type)
 				self.Type.GrowthRate = self.Type.GrowthRate * self.MutationEffects.GrowthRateMultiplier
 			end
 
