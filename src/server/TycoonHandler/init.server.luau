@@ -82,6 +82,7 @@ function onPlayerAdded(player)
 			local wateringCan = Instance.new("Tool")
 			wateringCan.RequiresHandle = false
 			wateringCan.Name = "Watering Can"
+			wateringCan:SetAttribute("IsWateringCan", true)
 
 			local wateringCanHandler = ReplicatedStorage.Shared:WaitForChild("WateringCanHandler"):Clone()
 			wateringCanHandler.Parent = wateringCan

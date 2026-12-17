@@ -25,7 +25,7 @@ local function handleMouseClick()
 	end
 
 	if target:GetAttribute("Watered") == false then
-		WaterFieldEvent:FireServer(target)
+		WaterFieldEvent:FireServer(target, tool)
 	end
 end
 

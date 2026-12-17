@@ -255,19 +255,25 @@ function setPlayerTycoon(player, key, value)
 	warn("Failed to update data for " .. player.Name)
 end
 
-PlantSeed.OnServerEvent:Connect(function(player, fieldInstance, seed, seedType, tool)
+PlantSeed.OnServerEvent:Connect(function(player, fieldInstance, seed, _seedType, tool)
+	if typeof(fieldInstance) ~= "Instance" or not fieldInstance:IsA("BasePart")
+		or typeof(tool) ~= "Instance" or not tool:IsA("Tool")
+		or not player.Character or tool.Parent ~= player.Character
+		or tool:GetAttribute("SeedName") ~= seed then
+		return
+	end
+	local toolQty = tool:GetAttribute("Quantity")
+	if typeof(toolQty) ~= "number" or toolQty < 1 then
+		return
+	end
+
 	local fieldTable = getFieldTable(player, fieldInstance.Name)
-	if fieldTable then
-		local success = fieldTable:Plant(seed, seedType)
+	if fieldTable and fieldTable.Instance == fieldInstance and not fieldInstance:GetAttribute("Taken") then
+		local success = fieldTable:Plant(seed)
 
 		if not success then
 			warn("Failed to plant seed: " .. tostring(seed) .. " on field: " .. fieldInstance.Name)
 			return
-		end
-
-		local toolQty = tool:GetAttribute("Quantity")
-		if not toolQty then 
-			return 
 		end
 
 		toolQty -= 1
@@ -277,13 +283,17 @@ PlantSeed.OnServerEvent:Connect(function(player, fieldInstance, seed, seedType, 
 	end
 end)
 
-WaterField.OnServerEvent:Connect(function(player, fieldInstance)
-	print("WaterField event received for field: " .. fieldInstance.Name)
+WaterField.OnServerEvent:Connect(function(player, fieldInstance, tool)
+	if typeof(fieldInstance) ~= "Instance" or not fieldInstance:IsA("BasePart")
+		or typeof(tool) ~= "Instance" or not tool:IsA("Tool")
+		or not player.Character or tool.Parent ~= player.Character
+		or tool:GetAttribute("IsWateringCan") ~= true then
+		return
+	end
+
 	local fieldTable = getFieldTable(player, fieldInstance.Name)
-	if fieldTable then
+	if fieldTable and fieldTable.Instance == fieldInstance then
 		fieldTable:Water()
-	else
-		warn("Field table not found for: " .. fieldInstance.Name)
 	end
 end)
 
