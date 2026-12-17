@@ -12,6 +12,10 @@
     },
     "ServerScriptService": {
       "$ignoreUnknownInstances": true,
+      "SeasonManager": {
+        "$path": "src/season/SeasonManager.server.luau",
+        "$ignoreUnknownInstances": true
+      },
       "Server": {
         "$path": "src/server",
         "$ignoreUnknownInstances": true
@@ -21,6 +25,7 @@
       "$ignoreUnknownInstances": true,
       "StarterPlayerScripts": {
         "$ignoreUnknownInstances": true,
+        "SeasonEffectsHandler": { "$path": "src/season/SeasonEffectsHandler" },
         "Client": {
           "$path": "src/client",
           "$ignoreUnknownInstances": true

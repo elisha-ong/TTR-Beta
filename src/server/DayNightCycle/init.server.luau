@@ -1,4 +1,5 @@
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local TIME_SPEED = 360 -- 1 min = 1 hour
@@ -36,6 +37,9 @@ local function dayNightCycle()
         local minutesNormalized = minutesAfterMidnight % (60 * 24)
         local hours = minutesNormalized / 60
         Lighting.ClockTime = hours
+        if minutesNormalized % 5 == 0 then
+            ReplicatedStorage:SetAttribute("CalendarMinutes", minutesNormalized)
+        end
         
         if  hours >= 18 or hours <= 06 then
             if not debounce then
