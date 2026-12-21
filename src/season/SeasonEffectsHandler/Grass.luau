@@ -5,25 +5,24 @@ Grass.__index = Grass
 
 local ColorPalettes = {
 	SPRING = {
-		Color3.fromRGB(60, 179, 113),
-		Color3.fromRGB(34, 139, 34),
-		Color3.fromRGB(50, 205, 50),
+		Color3.fromRGB(78, 148, 77),
+		Color3.fromRGB(82, 153, 80),
+		Color3.fromRGB(75, 145, 74),
 	},
 	SUMMER = {
-		Color3.fromRGB(0, 128, 0),
-		Color3.fromRGB(46, 139, 87),
-		Color3.fromRGB(60, 179, 113),
+		Color3.fromRGB(66, 135, 68),
+		Color3.fromRGB(70, 139, 71),
+		Color3.fromRGB(63, 132, 66),
 	},
 	FALL = {
-		Color3.fromRGB(255, 165, 0),
-		Color3.fromRGB(255, 69, 0),
-		Color3.fromRGB(210, 105, 30),
-		Color3.fromRGB(184, 134, 11),
+		Color3.fromRGB(119, 132, 68),
+		Color3.fromRGB(124, 136, 71),
+		Color3.fromRGB(115, 129, 66),
 	},
 	WINTER = {
-		Color3.fromRGB(255, 255, 255),
-		Color3.fromRGB(230, 230, 250),
-		Color3.fromRGB(200, 200, 200),
+		Color3.fromRGB(113, 139, 122),
+		Color3.fromRGB(117, 143, 126),
+		Color3.fromRGB(109, 136, 119),
 	},
 }
 
@@ -39,17 +38,25 @@ function Grass.new(instance: BasePart)
 end
 --Apply color based on new season
 function Grass:ApplySeason(currentSeason: string, duration: number?)
+	self:Stop()
 	local grass = self.Instance
 	local randomColor = getRandomColor(currentSeason)
 	local randomDuration = duration or math.random(5, 20)
 
-	local tween = TweenService:Create(
+	self.Tween = TweenService:Create(
 		grass,
 		TweenInfo.new(randomDuration, Enum.EasingStyle.Linear),
 		{Color = randomColor}
 	)
 
-	tween:Play()
+	self.Tween:Play()
+end
+
+function Grass:Stop()
+	if self.Tween then
+		self.Tween:Cancel()
+		self.Tween = nil
+	end
 end
 
 return Grass

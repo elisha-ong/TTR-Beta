@@ -137,10 +137,8 @@ local function addGrass(part)
 	if not part:IsA("BasePart") or grass[part] then return end
 	local effect = Grass.new(part)
 	grass[part] = effect
-	if currentSeason == "FALL" or currentSeason == "WINTER" then
+	if currentSeason then
 		table.insert(grassQueue, part)
-	elseif currentSeason then
-		effect:ApplySeason(currentSeason)
 	end
 end
 
@@ -149,7 +147,13 @@ for _, part in CollectionService:GetTagged("Grass") do addGrass(part) end
 CollectionService:GetInstanceAddedSignal("Leaf"):Connect(addLeaf)
 CollectionService:GetInstanceRemovedSignal("Leaf"):Connect(removeLeaf)
 CollectionService:GetInstanceAddedSignal("Grass"):Connect(addGrass)
-CollectionService:GetInstanceRemovedSignal("Grass"):Connect(function(part) grass[part] = nil end)
+CollectionService:GetInstanceRemovedSignal("Grass"):Connect(function(part)
+	local effect = grass[part]
+	if effect then
+		effect:Stop()
+		grass[part] = nil
+	end
+end)
 
 local function updateSeason(season)
 	if not season or season == currentSeason then return end
@@ -174,11 +178,7 @@ local function updateSeason(season)
 	if season ~= "FALL" and season ~= "WINTER" then
 		for _, leaf in leaves do leaf:ApplySeason(season) end
 	end
-	if season == "FALL" or season == "WINTER" then
-		for part in grass do table.insert(grassQueue, part) end
-	else
-		for _, effect in grass do effect:ApplySeason(season) end
-	end
+	for part in grass do table.insert(grassQueue, part) end
 	if season == "FALL" then
 		nextShedAt = 0
 		for part in leaves do table.insert(fallColors, part) end
@@ -202,6 +202,11 @@ local function updateSeason(season)
 end
 
 seasonChanged.OnClientEvent:Connect(updateSeason)
+ReplicatedStorage:GetAttributeChangedSignal("CurrentSeason"):Connect(function()
+	if not currentSeason then
+		updateSeason(ReplicatedStorage:GetAttribute("CurrentSeason"))
+	end
+end)
 updateSeason(ReplicatedStorage:GetAttribute("CurrentSeason"))
 
 while task.wait(0.05) do
@@ -239,7 +244,9 @@ while task.wait(0.05) do
 		grassBudget -= 1
 		local effect = grass[part]
 		if effect then
-			effect:ApplySeason(currentSeason, if currentSeason == "FALL" then FALL_GRASS_COLOR_TIME else 4)
+			local duration = if currentSeason == "FALL" then FALL_GRASS_COLOR_TIME
+				elseif currentSeason == "WINTER" then 4 else nil
+			effect:ApplySeason(currentSeason, duration)
 		end
 	end
 	if grassIndex > #grassQueue then

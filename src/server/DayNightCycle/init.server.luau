@@ -2,16 +2,22 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local TIME_SPEED = 360 -- 1 min = 1 hour
-local START_TIME = 8 -- Starting time
+local MINUTES_PER_DAY = 24 * 60
+local CLOCK_UPDATE_INTERVAL = 0.2
+local DAYS_PER_SEASON = 2
+local DAYLIGHT_FRACTION = 0.8
+local SUNRISE = 6
+local SUNSET = 18
+local START_TIME = 8
+local DAYLIGHT_HOURS = SUNSET - SUNRISE
+local START_PHASE = (START_TIME - SUNRISE) / DAYLIGHT_HOURS * DAYLIGHT_FRACTION
 local DAY_BRIGHTNESS = 2
 local NIGHT_BRIGHTNESS = 10
 local NIGHT_CONTRAST = -0.2
 local LIGHTING_ATTRIBUTE = "isDay"
 
-local minutesAfterMidnight = START_TIME * 60
-local waitTime = 60 / TIME_SPEED
 local debounce = true
+local lastCalendarMinutes
 
 local function tweenLighting(contrast, brightness)
     local tweenInfo = TweenInfo.new(3)
@@ -34,27 +40,42 @@ end
 
 local function dayNightCycle()
     while true do
-        local minutesNormalized = minutesAfterMidnight % (60 * 24)
-        local hours = minutesNormalized / 60
+        local seasonStart = ReplicatedStorage:GetAttribute("SeasonStartsAt")
+        local seasonEnd = ReplicatedStorage:GetAttribute("SeasonEndsAt")
+        local seasonProgress = 0
+        if seasonStart and seasonEnd and seasonEnd > seasonStart then
+            seasonProgress = math.clamp((workspace:GetServerTimeNow() - seasonStart) / (seasonEnd - seasonStart), 0, 1)
+        end
+
+        local phase = (START_PHASE + seasonProgress * DAYS_PER_SEASON) % 1
+        local hours
+        if phase < DAYLIGHT_FRACTION then
+            hours = SUNRISE + phase / DAYLIGHT_FRACTION * DAYLIGHT_HOURS
+        else
+            local nightProgress = (phase - DAYLIGHT_FRACTION) / (1 - DAYLIGHT_FRACTION)
+            hours = (SUNSET + nightProgress * (24 - DAYLIGHT_HOURS)) % 24
+        end
+        local minutesNormalized = hours * MINUTES_PER_DAY / 24
         Lighting.ClockTime = hours
-        if minutesNormalized % 5 == 0 then
-            ReplicatedStorage:SetAttribute("CalendarMinutes", minutesNormalized)
+        local calendarMinutes = math.floor(minutesNormalized / 5) * 5
+        if calendarMinutes ~= lastCalendarMinutes then
+            lastCalendarMinutes = calendarMinutes
+            ReplicatedStorage:SetAttribute("CalendarMinutes", calendarMinutes)
         end
         
-        if  hours >= 18 or hours <= 06 then
+        if hours >= SUNSET or hours < SUNRISE then
             if not debounce then
                 Lighting:SetAttribute("isDay", false)
                 debounce = true
             end
-        elseif hours > 6.2 and hours < 18 then
+        else
             if debounce then
                 Lighting:SetAttribute("isDay", true)
                 debounce = false
             end
         end
 
-        minutesAfterMidnight = minutesAfterMidnight + 1
-        task.wait(waitTime)
+        task.wait(CLOCK_UPDATE_INTERVAL)
     end
 end
 
