@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Tycoon = require(script.Tycoon)
+local SeedTool = require(ReplicatedStorage.Shared.Tool)
+local seedCatalog = require(script.Parent.ShopHandler.seedData)
 
 local TycoonDataStore = DataStoreService:GetDataStore("TycoonData")
 
@@ -17,6 +19,43 @@ local PLOTS_FOLDER = workspace.Plots
 local SpawnTag = "PlayerSpawn"
 
 local STARTING_CASH = 50
+local pendingSeeds = {}
+
+local shopTravel = Instance.new("RemoteEvent")
+shopTravel.Name = "ShopTravel"
+shopTravel.Parent = ReplicatedStorage:WaitForChild("RemoteEvents")
+
+shopTravel.OnServerEvent:Connect(function(player)
+	local tycoon = Tycoon.PlayerTycoons[player.UserId]
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not tycoon or not root or not humanoid or humanoid.Health <= 0 or humanoid.SeatPart then return end
+
+	if character:GetAttribute("AtShop") then
+		local spawn = tycoon.Instance:FindFirstChild("PlayerSpawn")
+		if not spawn or not spawn:IsA("BasePart") or spawn:GetAttribute("Owner") ~= player.UserId then return end
+		root.CFrame = spawn.CFrame
+		character:SetAttribute("AtShop", false)
+	else
+		for _, shop in workspace:GetChildren() do
+			if shop.Name ~= "Shop" then continue end
+			local waypoint = shop:FindFirstChild("ShopWaypoint", true)
+			if not waypoint then continue end
+			local destination
+			if waypoint:IsA("Attachment") then
+				destination = waypoint.WorldCFrame + Vector3.new(0, 3, 0)
+			elseif waypoint:IsA("BasePart") then
+				destination = waypoint.CFrame + Vector3.new(0, waypoint.Size.Y / 2 + 3, 0)
+			end
+			if destination then
+				root.CFrame = destination
+				character:SetAttribute("AtShop", true)
+				break
+			end
+		end
+	end
+end)
 
 function LoadPlayerTycoonData(userId)
 	local success, playerData = pcall(function()
@@ -64,7 +103,8 @@ function onPlayerAdded(player)
 	end
 
 	local playerData = LoadPlayerTycoonData(player.UserId)
-	local playerTycoon
+	local savedSeeds = playerData and (playerData.Seeds or playerData.Inventory)
+	pendingSeeds[player] = if type(savedSeeds) == "table" then savedSeeds else {}
 
 	if playerData then
 		--TycoonHandler.ApplySavedData(player, playerData)
@@ -87,7 +127,17 @@ function onPlayerAdded(player)
 			local wateringCanHandler = ReplicatedStorage.Shared:WaitForChild("WateringCanHandler"):Clone()
 			wateringCanHandler.Parent = wateringCan
 			
-			wateringCan.Parent = player.Backpack
+			local backpack = player:WaitForChild("Backpack")
+			if player.Character ~= char then return end
+			wateringCan.Parent = backpack
+
+			for name, quantity in (pendingSeeds[player] or {}) do
+				local seed = seedCatalog[name]
+				if seed and type(quantity) == "number" and quantity >= 1 and quantity % 1 == 0 then
+					SeedTool.new(player, name, seed.Type, quantity):CreateToolInstance()
+				end
+			end
+			pendingSeeds[player] = nil
 
 			for _, spawn in pairs(CollectionService:GetTagged(SpawnTag)) do
 				if spawn:GetAttribute("Owner") == player.UserId then
@@ -99,8 +149,9 @@ function onPlayerAdded(player)
 		end
 
 		char.Humanoid.Died:Connect(function()
+			pendingSeeds[player] = SeedTool.GetSeedInventory(player)
 			wait(3)
-			player:LoadCharacter()
+			if player.Parent == Players then player:LoadCharacter() end
 		end)
 	end)
 
@@ -109,7 +160,10 @@ end
 
 function onPlayerRemoving(player)
 	local playerSaveData = Tycoon.GetSerializedData(player)
+	local seeds = pendingSeeds[player] or SeedTool.GetSeedInventory(player)
+	pendingSeeds[player] = nil
 	if playerSaveData then
+		playerSaveData.Seeds = seeds
 		--Save data
 		local success, err = pcall(function()
 			print(playerSaveData)

@@ -18,6 +18,7 @@ local LIGHTING_ATTRIBUTE = "isDay"
 
 local debounce = true
 local lastCalendarMinutes
+local lastCalendarDay
 
 local function tweenLighting(contrast, brightness)
     local tweenInfo = TweenInfo.new(3)
@@ -48,6 +49,11 @@ local function dayNightCycle()
         end
 
         local phase = (START_PHASE + seasonProgress * DAYS_PER_SEASON) % 1
+        local calendarDay = math.min(DAYS_PER_SEASON, math.floor(seasonProgress * DAYS_PER_SEASON) + 1)
+        if calendarDay ~= lastCalendarDay then
+            lastCalendarDay = calendarDay
+            ReplicatedStorage:SetAttribute("CalendarDay", calendarDay)
+        end
         local hours
         if phase < DAYLIGHT_FRACTION then
             hours = SUNRISE + phase / DAYLIGHT_FRACTION * DAYLIGHT_HOURS

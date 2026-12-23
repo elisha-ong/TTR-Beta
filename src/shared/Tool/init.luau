@@ -1,5 +1,4 @@
 -- ModuleScript: ToolModule.lua
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local seedToolHandler = ReplicatedStorage.Shared.SeedToolHandler
@@ -7,7 +6,7 @@ local seedToolHandler = ReplicatedStorage.Shared.SeedToolHandler
 local Tool = {}
 Tool.__index = Tool
 
-function Tool.new(player, seedName, seedType)
+function Tool.new(player, seedName, seedType, amount)
 	local self = setmetatable({}, Tool)
 	self.SeedName = seedName
 	self.SeedType = seedType
@@ -15,6 +14,22 @@ function Tool.new(player, seedName, seedType)
 	self.Owner = player
 
 	return self
+end
+
+function Tool.GetSeedInventory(player)
+	local inventory = {}
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	for _, container in { backpack, player.Character } do
+		for _, tool in container:GetChildren() do
+			if not tool:IsA("Tool") then continue end
+			local name = tool:GetAttribute("SeedName")
+			local quantity = tool:GetAttribute("Quantity")
+			if type(name) == "string" and type(quantity) == "number" and quantity > 0 then
+				inventory[name] = (inventory[name] or 0) + quantity
+			end
+		end
+	end
+	return inventory
 end
 
 function Tool:CreateToolInstance()
