@@ -223,32 +223,12 @@ function Tycoon:CleanUp()
 end
 
 local function getFieldTable(player, fieldName)
-	--Finds the plot table and returns the field table that matches the fieldInstance
-	print("Looking for field: " .. fieldName .. " for player: " .. player.Name)
-
-	if Tycoon.PlayerTycoons[player.UserId] then
-		local plots = Tycoon.PlayerTycoons[player.UserId].Plots
-		print("Player has " .. #plots .. " plots")
-
-		-- Search through all plots to find the field
-		for plotName, plot in pairs(plots) do
-			print("Checking plot: " .. plotName .. " with " .. #(plot.Fields or {}) .. " fields")
-			if plot.Fields then
-				for fieldKey, fieldValue in pairs(plot.Fields) do
-					print("  Field: " .. fieldKey)
-				end
-				if plot.Fields[fieldName] then
-					print("Found field: " .. fieldName .. " in plot: " .. plotName)
-					return plot.Fields[fieldName]
-				end
-			end
-		end
-
-		warn("Field not found: " .. fieldName .. " for player: " .. player.Name)
-	else
-		warn("No tycoon found for player: " .. player.Name)
+	local tycoon = Tycoon.PlayerTycoons[player.UserId]
+	if not tycoon then return nil end
+	for _, plot in tycoon.Plots do
+		local field = plot.Fields and plot.Fields[fieldName]
+		if field then return field end
 	end
-
 	return nil
 end
 

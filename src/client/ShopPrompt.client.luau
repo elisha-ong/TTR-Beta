@@ -1,3 +1,4 @@
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,6 +8,9 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeedCatalog"))
+local discoPalette = require(ReplicatedStorage.Shared:WaitForChild("DiscoPalette"))
+local smallTeapotSize = require(ReplicatedStorage.Shared:WaitForChild("SmallTeapotSizing"))
+local DiscoShimmer = require(script.Parent:WaitForChild("DiscoShimmer"))
 local seedTypes = require(ReplicatedStorage.Shared.Enums).seedTypes
 local buySeeds = ReplicatedStorage:WaitForChild("RemoteEvents"):WaitForChild("BuySeeds")
 local teapots = ReplicatedStorage:WaitForChild("Teapots")
@@ -55,6 +59,9 @@ local function addTeapotPreview(parent, name)
 
 	local preview = source:Clone()
 	if not preview then return end
+	if preview:IsA("BasePart") and catalog.Items[name].Type == "Small" then
+		preview.Size = smallTeapotSize(preview.Size)
+	end
 	for _, descendant in preview:GetDescendants() do
 		if descendant:IsA("LuaSourceContainer") or descendant:IsA("ProximityPrompt")
 			or descendant:IsA("ParticleEmitter") or descendant:IsA("LayerCollector") then
@@ -75,9 +82,41 @@ local function addTeapotPreview(parent, name)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 	local initialOffset = camera.CFrame.Position - bounds.Position
-	return function(angle)
+	local disco = if name == "Disco" and preview:IsA("BasePart") then preview else nil
+	local shimmer = disco and DiscoShimmer.attach(disco, viewport)
+	local originalColor = disco and disco.Color
+	local random = disco and Random.new()
+	local previousColor = originalColor
+	local targetIndex
+	local completedFades = 0
+	return function(angle, elapsed)
 		local offset = CFrame.Angles(0, angle, 0):VectorToWorldSpace(initialOffset)
 		camera.CFrame = CFrame.lookAt(bounds.Position + offset, bounds.Position)
+		if disco then
+			if shimmer then
+				shimmer:update(elapsed ~= nil and not GuiService.ReducedMotionEnabled)
+				return
+			end
+			if not elapsed or GuiService.ReducedMotionEnabled then
+				disco.Color = originalColor
+				targetIndex = nil
+				return
+			end
+			local progress = elapsed / discoPalette.FadeSeconds
+			local currentFade = math.floor(progress)
+			local colors = discoPalette.Colors
+			if not targetIndex then
+				previousColor = originalColor
+				targetIndex = discoPalette.NextIndex(random)
+				completedFades = currentFade
+			elseif completedFades ~= currentFade then
+				previousColor = colors[targetIndex]
+				targetIndex = discoPalette.NextIndex(random, targetIndex)
+				completedFades = currentFade
+			end
+			local alpha = (1 - math.cos((progress - currentFade) * math.pi)) / 2
+			disco.Color = previousColor:Lerp(colors[targetIndex], alpha)
+		end
 	end
 end
 
@@ -239,7 +278,7 @@ for index, entry in ipairs(order) do
 			local elapsed = 0
 			hoverConnection = RunService.RenderStepped:Connect(function(delta)
 				elapsed += delta
-				rotate(elapsed * math.pi * 0.55)
+				rotate(elapsed * math.pi * 0.55, elapsed)
 			end)
 		end)
 		card.MouseLeave:Connect(function()

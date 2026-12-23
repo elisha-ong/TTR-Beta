@@ -5,6 +5,9 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local TeapotData = require(script.Parent.TeapotData)
 local TeapotEffects = require(script.TeapotEffects)
+local discoPalette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DiscoPalette"))
+local smallTeapotSize = require(ReplicatedStorage.Shared:WaitForChild("SmallTeapotSizing"))
+local smallSeedType = require(ReplicatedStorage.Shared.Enums).seedTypes.Small
 
 local Teapot = {}
 Teapot.__index = Teapot
@@ -162,13 +165,24 @@ local function getRandomizedAngle()
 end
 
 local function createProximityPrompt(teapotInstance, teapotObject)
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "HarvestPromptAnchor"
+	anchor.Parent = teapotInstance
+
 	local proximityPrompt = Instance.new("ProximityPrompt")
 	proximityPrompt.ObjectText = "Teapot"
 	proximityPrompt.ActionText = "Harvest"
 	proximityPrompt.HoldDuration = 1.5
-	proximityPrompt.MaxActivationDistance = 10
 	proximityPrompt.RequiresLineOfSight = false
-	proximityPrompt.Parent = teapotInstance
+	proximityPrompt.Parent = anchor
+
+	local function updateReach()
+		local size = teapotInstance.Size
+		anchor.Position = Vector3.new(0, -math.max(0, size.Y / 2 - 3), 0)
+		local horizontalRadius = Vector2.new(size.X, size.Z).Magnitude / 2
+		proximityPrompt.MaxActivationDistance = 10 + math.ceil(horizontalRadius)
+	end
+	updateReach()
 
 	-- Connect the proximity prompt trigger to the harvest function
 	proximityPrompt.Triggered:Connect(function(player)
@@ -177,7 +191,7 @@ local function createProximityPrompt(teapotInstance, teapotObject)
 		end
 	end)
 
-	return proximityPrompt
+	return proximityPrompt, updateReach
 end
 
 function Teapot.FromSerializedData(owner, savedData, fieldInstance)
@@ -188,7 +202,6 @@ function Teapot.FromSerializedData(owner, savedData, fieldInstance)
 	self.FieldInstance = fieldInstance
 	self.CurrentSize = savedData.CurrentSize or 0
 	self.CurrentValue = savedData.CurrentValue or 0
-	self.MaxSize = TeapotData[self.Name].MaxSize
 	self.MaxValue = TeapotData[self.Name].MaxValue
 	self.Type = TeapotData[self.Name].Type
 	self.Instance = nil
@@ -230,29 +243,7 @@ function Teapot.FromSerializedData(owner, savedData, fieldInstance)
 	self.Instance:PivotTo(teapotCFrame)
 	self.OriginalCFrame = self.Instance.CFrame
 
-	-- Restore the saved size and position
-	if savedData.CurrentSize then
-		-- Convert the saved table back to Vector3
-		local sizeVector = Vector3.new(savedData.CurrentSize.X, savedData.CurrentSize.Y, savedData.CurrentSize.Z)
-		self.Instance.Size = sizeVector
-		self.CurrentSize = sizeVector -- Update the CurrentSize property too
-	end
-
-	-- Restore the saved Y offset position
-	if savedData.YOffset then
-		local newPosition = Vector3.new(
-			self.FieldInstance.Position.X,
-			self.FieldInstance.Position.Y + savedData.YOffset,
-			self.FieldInstance.Position.Z
-		)
-		self.Instance.Position = newPosition
-	end
-
-	-- Restore the saved value
-	local currentValue = self.Instance:FindFirstChild("CurrentValue")
-	if currentValue then
-		currentValue.Value = self.CurrentValue
-	end
+	self:ApplySavedData(savedData)
 
 	return self
 end
@@ -264,7 +255,6 @@ function Teapot.new(owner, name, fieldInstance)
 	self.FieldInstance = fieldInstance
 	self.CurrentSize = 0 --Saved
 	self.CurrentValue = 0 --Saved
-	self.MaxSize = TeapotData[self.Name].MaxSize
 	self.MaxValue = TeapotData[self.Name].MaxValue
 	self.Type = TeapotData[self.Name].Type
 	self.Instance = nil
@@ -282,7 +272,34 @@ function Teapot:Init()
 	) * getRandomizedAngle()
 
 	self.Instance = teapot:Clone()
-	self.Instance:PivotTo(teapotCFrame)
+	local templateSize = self.Instance.Size
+	local sizeLimit = TeapotData[self.Name].MaxSize
+	local templateScaleLimit = sizeLimit / templateSize
+	self.LegacyBaseDepth = templateSize.Z
+	self.LegacyProportionalDepth = templateSize.Z
+		* math.max(1, math.min(templateScaleLimit.X, templateScaleLimit.Y, templateScaleLimit.Z))
+	self.UsesUtahProportions = TeapotData[self.Name].Type == smallSeedType
+	self.BaseSize = if self.UsesUtahProportions then smallTeapotSize(templateSize) else templateSize
+	self.Instance.Size = self.BaseSize
+	local scaleLimit = sizeLimit / self.BaseSize
+	local maxScale = math.max(1, math.min(scaleLimit.X, scaleLimit.Y, scaleLimit.Z))
+	self.MaxSize = self.BaseSize * maxScale
+	local sourceGrowth = math.max(0, sizeLimit.Z - templateSize.Z)
+	local proportionalGrowth = self.MaxSize.Z - self.BaseSize.Z
+	self.GrowthDepthMultiplier = if proportionalGrowth > 0 then sourceGrowth / proportionalGrowth else 1
+	if self.Name == "Disco" then
+		self.Instance.Color = discoPalette.Colors[discoPalette.NextIndex(random)]
+	end
+	self.Instance:PivotTo(teapotCFrame + Vector3.new(0, (self.BaseSize.Y - templateSize.Y) / 2, 0))
+	if self.Name == "StarPot" then
+		local star = self.Instance:FindFirstChild("Star")
+		if star and star:IsA("BasePart") then
+			star.Anchored = true
+			star.CanCollide = false
+			star.CanTouch = false
+			star.CanQuery = false
+		end
+	end
 	self.OriginalCFrame = self.Instance.CFrame
 	self.Instance.Anchored = true
 	self.Instance.Parent = self.FieldInstance
@@ -298,14 +315,14 @@ function Teapot:Init()
 	currentValue.Parent = self.Instance
 
 	-- Add proximity prompt for harvesting
-	self.ProximityPrompt = createProximityPrompt(self.Instance, self)
+	local prompt, updatePromptReach = createProximityPrompt(self.Instance, self)
+	self.ProximityPrompt = prompt
 
 	--Instance Size Change Signal
 	self.Instance:GetPropertyChangedSignal("Size"):Connect(function()
 		self.CurrentSize = self.Instance.Size
+		if prompt.Parent then updatePromptReach() end
 	end)
-
-	TeapotEffects.AttachParticles(self.Instance)
 
 	CollectionService:AddTag(self.Instance, "Teapot")
 	self:ConnectPromptEvents()
@@ -331,7 +348,7 @@ function Teapot:CreateGrowTween()
 	tweenGoal.Position =
 		Vector3.new(self.Instance.Position.X, self.Instance.Position.Y + heightDiff, self.Instance.Position.Z)
 
-	local growTime = (maxSize.Z - currentSize.Z) * self.Type.GrowthRate
+	local growTime = (maxSize.Z - currentSize.Z) * self.GrowthDepthMultiplier * self.Type.GrowthRate
 	local tweenInfo =
 		TweenInfo.new(math.max(growTime, 0.1), Enum.EasingStyle.Sine, Enum.EasingDirection.In, 0, false, 0)
 
@@ -405,6 +422,7 @@ function Teapot:ConnectPromptEvents()
 		ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, player)
 			if prompt == self.ProximityPrompt and isOwner(player) then
 				self:PauseGrowTween()
+				TeapotEffects.AttachParticles(self.Instance)
 				TeapotEffects.PlayEffect(self.Instance)
 				TeapotEffects.StartShaking(self.Instance)
 			end
@@ -427,19 +445,29 @@ function Teapot:ApplySavedData(data)
 		return
 	end
 
-	-- Apply saved size
+	local heightCorrection = 0
 	if data.CurrentSize then
-		-- Convert the saved table back to Vector3
-		local sizeVector = Vector3.new(data.CurrentSize.X, data.CurrentSize.Y, data.CurrentSize.Z)
+		local savedSize = data.CurrentSize
+		local depth = savedSize.Z
+		if not data.ProportionalSize or (self.UsesUtahProportions and not data.UtahProportions) then
+			local oldMaxDepth = if data.ProportionalSize then self.LegacyProportionalDepth else TeapotData[self.Name].MaxSize.Z
+			local oldGrowth = oldMaxDepth - self.LegacyBaseDepth
+			if oldGrowth > 0 then
+				local progress = math.clamp((depth - self.LegacyBaseDepth) / oldGrowth, 0, 1)
+				depth = self.BaseSize.Z + progress * (self.MaxSize.Z - self.BaseSize.Z)
+			end
+		end
+		local sizeVector = self.BaseSize * (depth / self.BaseSize.Z)
+		heightCorrection = (sizeVector.Y - savedSize.Y) / 2
 		self.Instance.Size = sizeVector
-		self.CurrentSize = sizeVector -- Update the CurrentSize property too
+		self.CurrentSize = sizeVector
 	end
 
 	-- Apply saved Y offset position
 	if data.YOffset then
 		local newPosition = Vector3.new(
 			self.FieldInstance.Position.X,
-			self.FieldInstance.Position.Y + data.YOffset,
+			self.FieldInstance.Position.Y + data.YOffset + heightCorrection,
 			self.FieldInstance.Position.Z
 		)
 		self.Instance.Position = newPosition
@@ -457,6 +485,8 @@ function Teapot:GetSerializedData()
 	-- Save the current size and relative position
 	local serializableData = {
 		Name = self.Name,
+		ProportionalSize = true,
+		UtahProportions = self.UsesUtahProportions or nil,
 		CurrentSize = {
 			X = self.Instance.Size.X,
 			Y = self.Instance.Size.Y,

@@ -47,9 +47,7 @@ function TeapotEffects.AttachParticles(teapot)
 		return
 	end -- Prevent duplicate attachments
 
-	print("Attaching to:", teapot, "with name:", teapot.Name)
-
-	local prefab = ReplicatedStorage:WaitForChild("TeapotParticles")
+	local prefab = ReplicatedStorage:FindFirstChild("TeapotParticles")
 	if not prefab then
 		warn("TeapotParticles prefab missing from ReplicatedStorage")
 		return

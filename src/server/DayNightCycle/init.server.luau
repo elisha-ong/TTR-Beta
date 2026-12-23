@@ -1,5 +1,6 @@
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local MINUTES_PER_DAY = 24 * 60
@@ -19,6 +20,23 @@ local LIGHTING_ATTRIBUTE = "isDay"
 local debounce = true
 local lastCalendarMinutes
 local lastCalendarDay
+local studioClockMinutes
+
+if RunService:IsStudio() then
+    local clockControl = Instance.new("RemoteEvent")
+    clockControl.Name = "StudioClockControl"
+    clockControl.OnServerEvent:Connect(function(_, minutes)
+        if minutes == false then
+            studioClockMinutes = nil
+        elseif type(minutes) == "number" and minutes >= 0 and minutes < MINUTES_PER_DAY then
+            studioClockMinutes = math.floor(minutes)
+        else
+            return
+        end
+        ReplicatedStorage:SetAttribute("StudioClockMinutes", studioClockMinutes)
+    end)
+    clockControl.Parent = ReplicatedStorage
+end
 
 local function tweenLighting(contrast, brightness)
     local tweenInfo = TweenInfo.new(3)
@@ -61,7 +79,10 @@ local function dayNightCycle()
             local nightProgress = (phase - DAYLIGHT_FRACTION) / (1 - DAYLIGHT_FRACTION)
             hours = (SUNSET + nightProgress * (24 - DAYLIGHT_HOURS)) % 24
         end
-        local minutesNormalized = hours * MINUTES_PER_DAY / 24
+        if studioClockMinutes then
+            hours = studioClockMinutes / 60
+        end
+        local minutesNormalized = studioClockMinutes or hours * MINUTES_PER_DAY / 24
         Lighting.ClockTime = hours
         local calendarMinutes = math.floor(minutesNormalized / 5) * 5
         if calendarMinutes ~= lastCalendarMinutes then
