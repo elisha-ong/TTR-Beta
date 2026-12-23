@@ -111,18 +111,33 @@ end
 player:GetAttributeChangedSignal("Cash"):Connect(updateCash)
 updateCash()
 
-local clock, clockArtwork = signArtwork(signs, 244, 82, assets.clock)
+local clock = signArtwork(signs, 244, 82, assets.clock)
 local clockText = textLabel(clock, 92, 10, 137, 30, 23, "--:--")
 local seasonText = textLabel(clock, 92, 45, 137, 24, 14, "")
-local nightBadge = box(clock, 16, 14, 65, 55, cream)
-local nightArtwork = imageAsset(nightBadge, assets.moon)
+local nightBadge = box(clock, 15, 13, 67, 56, cream)
+nightBadge.Name = "NightBadge"
+nightBadge.ZIndex = 2
 nightBadge.Visible = false
-local isNight = false
-local function updateNightBadge()
-	nightBadge.Visible = isNight and clockArtwork.IsLoaded and nightArtwork.IsLoaded
+local fallbackMoon = box(nightBadge, 10, 4, 48, 48, Color3.fromRGB(39, 58, 105))
+local moonPixels = {
+	"..mmm...",
+	".mmm....",
+	"mmm.....",
+	"mmm....m",
+	"mmm...mm",
+	".mmmmmm.",
+	"..mmmm..",
+}
+for y, row in ipairs(moonPixels) do
+	for x = 1, #row do
+		if row:sub(x, x) == "m" then
+			box(fallbackMoon, (x - 1) * 5 + 4, (y - 1) * 5 + 6, 5, 5, cream)
+		end
+	end
 end
-clockArtwork:GetPropertyChangedSignal("IsLoaded"):Connect(updateNightBadge)
-nightArtwork:GetPropertyChangedSignal("IsLoaded"):Connect(updateNightBadge)
+local nightArtwork = imageAsset(nightBadge, assets.moon)
+nightArtwork.ScaleType = Enum.ScaleType.Fit
+nightArtwork.ZIndex = fallbackMoon.ZIndex + 1
 local seasonNames = { SPRING = "Spring", SUMMER = "Summer", FALL = "Fall", WINTER = "Winter" }
 local season
 local function updateSeasonLabel()
@@ -135,8 +150,7 @@ local function updateClock()
 	if type(minutes) ~= "number" then return end
 	local hour = math.floor(minutes / 60)
 	clockText.Text = string.format("%d:%02d %s", (hour - 1) % 12 + 1, minutes % 60, if hour < 12 then "AM" else "PM")
-	isNight = hour < 6 or hour >= 18
-	updateNightBadge()
+	nightBadge.Visible = hour < 6 or hour >= 18
 end
 ReplicatedStorage:GetAttributeChangedSignal("CurrentSeason"):Connect(function()
 	season = ReplicatedStorage:GetAttribute("CurrentSeason")
@@ -161,6 +175,44 @@ bottom.Parent = gui
 local bar = signArtwork(bottom, 553, 83, assets.hotbar)
 bar.AnchorPoint = Vector2.new(0.5, 1)
 bar.Position = UDim2.new(0.5, 0, 1, -14)
+local shopPanels = {}
+local function updateHotbarVisibility()
+	for panel in shopPanels do
+		local screen = panel.Parent
+		if screen and screen.Parent == playerGui and screen.Enabled and panel.Visible then
+			bar.Visible = false
+			return
+		end
+	end
+	bar.Visible = true
+end
+
+local function watchShopPanel(instance)
+	if not instance:IsA("ScrollingFrame") then return end
+	local panel = instance.Parent
+	local screen = panel and panel.Parent
+	if not panel or not panel:IsA("Frame") or not screen or not screen:IsA("ScreenGui")
+		or screen.Name ~= "ShopGui" or screen.Parent ~= playerGui or shopPanels[panel] then
+		return
+	end
+
+	local visibility = panel:GetPropertyChangedSignal("Visible"):Connect(updateHotbarVisibility)
+	local enabled = screen:GetPropertyChangedSignal("Enabled"):Connect(updateHotbarVisibility)
+	shopPanels[panel] = true
+	panel.AncestryChanged:Connect(function()
+		if panel.Parent ~= screen or screen.Parent ~= playerGui then
+			visibility:Disconnect()
+			enabled:Disconnect()
+			shopPanels[panel] = nil
+			updateHotbarVisibility()
+		end
+	end)
+	updateHotbarVisibility()
+end
+
+playerGui.DescendantAdded:Connect(watchShopPanel)
+for _, instance in playerGui:GetDescendants() do watchShopPanel(instance) end
+
 local activeName = textLabel(bar, 0, -28, 553, 25, 17, "")
 activeName.TextStrokeColor3 = cream
 activeName.TextStrokeTransparency = 0
@@ -339,7 +391,7 @@ if player.Character then bindCharacter(player.Character) end
 local keys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four,
 	Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight }
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or UserInputService:GetFocusedTextBox() then return end
+	if processed or not bar.Visible or UserInputService:GetFocusedTextBox() then return end
 	local index = table.find(keys, input.KeyCode)
 	if index then selectSlot(index) end
 end)
