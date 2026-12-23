@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Button = require(script.Parent.Button)
 local Plot = require(script.Parent.Plot)
+local fieldTypes = require(ReplicatedStorage.Shared.Enums).fieldTypes
 
 local PlantSeed = ReplicatedStorage.RemoteEvents.PlantSeed
 local WaterField = ReplicatedStorage.RemoteEvents.WaterField
@@ -21,6 +22,19 @@ local templateButtonsFolder = TemplatePlot.Buttons
 --Contains non-serialized data (plot, field, and teapot instances)
 Tycoon.PlayerTycoons = {}
 
+function Tycoon:GetMaxPlotOrder()
+	local maxOrder = 0
+	for _, plot in self.Plots do
+		local size = plot.PlotInstance and fieldTypes[plot.Type:match("^Plot_(.+)$")]
+		if size then maxOrder = math.max(maxOrder, size.Order) end
+	end
+	return maxOrder
+end
+
+function Tycoon:UpdateMaxPlotOrder()
+	self.Owner:SetAttribute("MaxPlotOrder", self:GetMaxPlotOrder())
+end
+
 function Tycoon:ApplySavedData(data)
 	-- Load unlocked items
 	self.Unlocked = data and data.Unlocked or {}
@@ -30,7 +44,7 @@ function Tycoon:ApplySavedData(data)
 
 	-- Turn serialized plot data into Plot objects
 	--self.Plots = {}
-	if data and data.Plots then
+	if data and data.Plots and next(data.Plots) then
 		for plotName, plotTable in pairs(data.Plots) do
 			-- Construct the Plot object with the saved type
 			local plot = Plot.new(self.Owner, plotName, self.Instance, plotTable.Type)
@@ -45,6 +59,7 @@ function Tycoon:ApplySavedData(data)
 		-- Create initial plot for new players
 		self:CreateInitialPlot()
 	end
+	self:UpdateMaxPlotOrder()
 
 	-- Restore player attributes like Cash
 	if data and data.Cash ~= nil then

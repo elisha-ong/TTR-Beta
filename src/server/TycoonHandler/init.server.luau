@@ -80,9 +80,7 @@ function createTycoon(player, playerData)
 			Tycoon.PlayerTycoons[player.UserId] = tycoonObject
 			tycoonObject:Init()
 
-			if playerData then
-				tycoonObject:ApplySavedData(playerData)
-			end
+			tycoonObject:ApplySavedData(playerData)
 
 			return
 		end

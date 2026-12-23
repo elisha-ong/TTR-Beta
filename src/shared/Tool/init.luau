@@ -50,7 +50,7 @@ function Tool:CreateToolInstance()
 
 			tool.Name = self.SeedName .. " x" .. tostring(self.Quantity)
 
-			return 
+			return tool
 		end
 	end
 

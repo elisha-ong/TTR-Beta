@@ -1,32 +1,35 @@
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local seedData = require(script.seedData)
+local catalog = require(ReplicatedStorage.Shared.SeedCatalog)
 local Tool = require(ReplicatedStorage.Shared.Tool)
-
+local seedTypes = require(ReplicatedStorage.Shared.Enums).seedTypes
+local Tycoon = require(script.Parent.TycoonHandler.Tycoon)
 local buySeedEvent = ReplicatedStorage.RemoteEvents.BuySeeds
 
-local function createSeedTool(player, seedName)
-	local seedTool = Tool.new(player, seedName)
-	seedTool:CreateToolInstance()
-end
-
---server should just check the seedtype
 buySeedEvent.OnServerEvent:Connect(function(player, seedName)
-	local seedType = seedData[seedName]["Type"]
-	local seedCost = seedData[seedName]["Cost"]
-	if not seedType then
-		warn("Error processing transaction")
+	if type(seedName) ~= "string" then return end
+	local seed = catalog.Items[seedName]
+	local cash = player:GetAttribute("Cash")
+	if not seed or type(cash) ~= "number" then return end
+
+	local tycoon = Tycoon.PlayerTycoons[player.UserId]
+	local requiredSize = seedTypes[seed.Type]
+	if not tycoon or not requiredSize or tycoon:GetMaxPlotOrder() < requiredSize.Order then
+		buySeedEvent:FireClient(player, seedName, false, "Plot locked")
+		return
 	end
-	
-	local playerCash = player:GetAttribute("Cash")
-	
-	if playerCash >= seedCost then
-		player:SetAttribute("Cash", playerCash - seedCost)
-		
-		local seedTool = Tool.new(player, seedName, seedType)
-		seedTool:CreateToolInstance()
-	else 
-		warn("Not enough cash")
+
+	if cash < seed.Cost then
+		buySeedEvent:FireClient(player, seedName, false, "Not enough cash")
+		return
 	end
+
+	local tool = Tool.new(player, seedName, seed.Type, catalog.PackSize):CreateToolInstance()
+	if not tool then
+		buySeedEvent:FireClient(player, seedName, false, "Try again")
+		return
+	end
+
+	player:SetAttribute("Cash", cash - seed.Cost)
+	buySeedEvent:FireClient(player, seedName, true, catalog.PackSize)
 end)

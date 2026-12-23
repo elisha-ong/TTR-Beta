@@ -94,12 +94,13 @@ function Button:UpgradePlot()
     self.Location = self.Instance:GetAttribute("Location")
 
     if self.Tycoon.Plots[self.Location] then
-        return self.Tycoon.Plots[self.Location]:Upgrade(self.Item)
+        if not self.Tycoon.Plots[self.Location]:Upgrade(self.Item) then return false end
     else
         local plot = Plot.new(self.Tycoon.Owner, self.Location, self.Tycoon.Instance, self.Item)
         self.Tycoon.Plots[self.Location] = plot
     end
 
+    self.Tycoon:UpdateMaxPlotOrder()
     return true
 end
 
