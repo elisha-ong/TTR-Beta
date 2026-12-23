@@ -19,10 +19,10 @@ local PLOTS_FOLDER = workspace.Plots
 
 local SpawnTag = "PlayerSpawn"
 
-local STARTING_CASH = 50
+local STARTING_CASH = 10
 local SHOP_TEST_CASH = 1_000_000
 local pendingSeeds = {}
-local shopTestPlayers = {}
+local temporaryProfiles = {}
 
 local shopTravel = Instance.new("RemoteEvent")
 shopTravel.Name = "ShopTravel"
@@ -98,23 +98,16 @@ function removeTycoon(player)
 end
 
 function onPlayerAdded(player)
-	--Initialize Player Stats and Spawn them in their tycoon
-	if player.Name == "seydou_x" or player.Name == "KaretaHana5734" then
-		player:SetAttribute("Cash", 1000000)
-	end
-
 	local isShopTest = RunService:IsStudio() and player.Name:lower() == "seydou_x"
-	if isShopTest then shopTestPlayers[player] = true end
-	local playerData = if isShopTest then { Cash = SHOP_TEST_CASH } else LoadPlayerTycoonData(player.UserId)
+	local usesTemporaryProfile = isShopTest or (RunService:IsStudio() and player.UserId <= 0)
+	if usesTemporaryProfile then temporaryProfiles[player] = true end
+	local playerData = if usesTemporaryProfile then { Cash = if isShopTest then SHOP_TEST_CASH else STARTING_CASH }
+		else LoadPlayerTycoonData(player.UserId)
 	local savedSeeds = playerData and (playerData.Seeds or playerData.Inventory)
 	pendingSeeds[player] = if type(savedSeeds) == "table" then savedSeeds else {}
 
-	if playerData then
-		--TycoonHandler.ApplySavedData(player, playerData)
-		player:SetAttribute("Cash", playerData["Cash"])
-	else
-		player:SetAttribute("Cash", STARTING_CASH)
-	end
+	local savedCash = playerData and playerData.Cash
+	player:SetAttribute("Cash", if type(savedCash) == "number" then savedCash else STARTING_CASH)
 
 	createTycoon(player, playerData)
 
@@ -162,9 +155,9 @@ function onPlayerAdded(player)
 end
 
 function onPlayerRemoving(player)
-	local isShopTest = shopTestPlayers[player]
-	shopTestPlayers[player] = nil
-	if isShopTest then
+	local usesTemporaryProfile = temporaryProfiles[player]
+	temporaryProfiles[player] = nil
+	if usesTemporaryProfile then
 		pendingSeeds[player] = nil
 		removeTycoon(player)
 		return

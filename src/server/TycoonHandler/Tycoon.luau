@@ -62,7 +62,7 @@ function Tycoon:ApplySavedData(data)
 	self:UpdateMaxPlotOrder()
 
 	-- Restore player attributes like Cash
-	if data and data.Cash ~= nil then
+	if data and type(data.Cash) == "number" then
 		self.Owner:SetAttribute("Cash", data.Cash)
 	end
 

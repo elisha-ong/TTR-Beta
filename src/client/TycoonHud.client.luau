@@ -108,14 +108,19 @@ local cash = woodenPanel(signs, 180, 60, signFill)
 cash.Position = UDim2.fromOffset(32, 96)
 local cashCoin = box(cash, 16, 15, 30, 30)
 drawCozy(cashCoin, "coin", 30, 30)
-local cashText = textLabel(cash, 52, 7, 116, 46, 24, "$0")
+local cashText = textLabel(cash, 52, 7, 116, 46, 24, "—")
 cashText.TextXAlignment = Enum.TextXAlignment.Center
 cashText.TextScaled = true
 local cashTextSize = Instance.new("UITextSizeConstraint")
 cashTextSize.MaxTextSize = 24
 cashTextSize.Parent = cashText
 local function updateCash()
-	local digits = tostring(math.floor(tonumber(player:GetAttribute("Cash")) or 0))
+	local balance = player:GetAttribute("Cash")
+	if type(balance) ~= "number" then
+		cashText.Text = "—"
+		return
+	end
+	local digits = tostring(math.floor(balance))
 	cashText.Text = "$" .. digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,","")
 end
 player:GetAttributeChangedSignal("Cash"):Connect(updateCash)
