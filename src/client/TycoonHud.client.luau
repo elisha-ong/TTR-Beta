@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
@@ -91,10 +92,11 @@ end
 local signs = box(gui, 0, 0, 244, 156)
 signs.AnchorPoint = Vector2.new(1, 0)
 signs.Position = UDim2.new(1, -12, 0, 12)
+local connectors = box(signs, 0, 0, 244, 156)
 for _, x in { 49, 183 } do
-	box(signs, x, 76, 12, 29, ink)
-	box(signs, x + 3, 76, 6, 29, wood)
-	box(signs, x + 4, 76, 2, 29, edge)
+	box(connectors, x, 76, 12, 29, ink)
+	box(connectors, x + 3, 76, 6, 29, wood)
+	box(connectors, x + 4, 76, 2, 29, edge)
 end
 
 local cash = signArtwork(signs, 180, 60, assets.cash)
@@ -175,16 +177,28 @@ bottom.Parent = gui
 local bar = signArtwork(bottom, 553, 83, assets.hotbar)
 bar.AnchorPoint = Vector2.new(0.5, 1)
 bar.Position = UDim2.new(0.5, 0, 1, -14)
+local travel = signArtwork(bottom, 174, 66, assets.teleport)
+local signsScale = Instance.new("UIScale", signs)
 local shopPanels = {}
-local function updateHotbarVisibility()
+local function updateShopVisibility()
+	local open = false
 	for panel in shopPanels do
 		local screen = panel.Parent
 		if screen and screen.Parent == playerGui and screen.Enabled and panel.Visible then
-			bar.Visible = false
-			return
+			open = true
+			break
 		end
 	end
-	bar.Visible = true
+	local compactShop = open and gui.AbsoluteSize.X < 1080
+	bar.Visible = not open
+	clock.Visible = not compactShop
+	connectors.Visible = not compactShop
+	travel.Visible = not compactShop
+	if compactShop and RunService:IsStudio() then
+		cash.Position = UDim2.fromOffset(64, 102 / signsScale.Scale)
+	else
+		cash.Position = UDim2.fromOffset(32, 96)
+	end
 end
 
 local function watchShopPanel(instance)
@@ -196,18 +210,18 @@ local function watchShopPanel(instance)
 		return
 	end
 
-	local visibility = panel:GetPropertyChangedSignal("Visible"):Connect(updateHotbarVisibility)
-	local enabled = screen:GetPropertyChangedSignal("Enabled"):Connect(updateHotbarVisibility)
+	local visibility = panel:GetPropertyChangedSignal("Visible"):Connect(updateShopVisibility)
+	local enabled = screen:GetPropertyChangedSignal("Enabled"):Connect(updateShopVisibility)
 	shopPanels[panel] = true
 	panel.AncestryChanged:Connect(function()
 		if panel.Parent ~= screen or screen.Parent ~= playerGui then
 			visibility:Disconnect()
 			enabled:Disconnect()
 			shopPanels[panel] = nil
-			updateHotbarVisibility()
+			updateShopVisibility()
 		end
 	end)
-	updateHotbarVisibility()
+	updateShopVisibility()
 end
 
 playerGui.DescendantAdded:Connect(watchShopPanel)
@@ -216,7 +230,6 @@ for _, instance in playerGui:GetDescendants() do watchShopPanel(instance) end
 local activeName = textLabel(bar, 0, -28, 553, 25, 17, "")
 activeName.TextStrokeColor3 = cream
 activeName.TextStrokeTransparency = 0
-local travel = signArtwork(bottom, 174, 66, assets.teleport)
 travel.AnchorPoint = Vector2.new(1, 1)
 travel.Position = UDim2.new(1, -12, 1, -14)
 local travelButton = textLabel(travel, 67, 9, 93, 48, 14, "Teleport")
@@ -231,14 +244,14 @@ travelHitArea.Activated:Connect(function()
 	if remote and remote:IsA("RemoteEvent") then remote:FireServer() end
 end)
 
-local signsScale, barScale, travelScale =
-	Instance.new("UIScale", signs), Instance.new("UIScale", bar), Instance.new("UIScale", travel)
+local barScale, travelScale = Instance.new("UIScale", bar), Instance.new("UIScale", travel)
 local function updateLayout()
 	local width = gui.AbsoluteSize.X
 	signsScale.Scale = math.clamp((width - 24) / 430, 0.6, 1)
 	barScale.Scale = math.clamp((width - 26) / 553, 0.5, 1)
 	travelScale.Scale = if width < 940 then 0.8 else 1
 	travel.Position = UDim2.new(1, -12, 1, if width < 940 then -110 else -14)
+	updateShopVisibility()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateLayout)
 updateLayout()

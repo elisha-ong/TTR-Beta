@@ -1,15 +1,20 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DiscoShimmer = {}
-local silver = Color3.fromRGB(189, 195, 209)
+local silver = Color3.fromRGB(242, 246, 252)
+local bodySilver = Color3.fromRGB(238, 242, 250)
 local glowDuration = 6
 local colors = {
-	Color3.fromRGB(216, 180, 241),
-	Color3.fromRGB(147, 222, 210),
-	Color3.fromRGB(246, 213, 144),
+	Color3.fromRGB(232, 204, 249),
+	Color3.fromRGB(183, 238, 226),
+	Color3.fromRGB(252, 227, 172),
 }
 
 function DiscoShimmer.attach(pot, parent)
+	-- Also polish the original mesh when the tiled visual is unavailable.
+	pot.Material = Enum.Material.Metal
+	pot.Reflectance = 0.18
+
 	local template = ReplicatedStorage:FindFirstChild("DiscoShimmer")
 	local function findMesh(node)
 		if not node then return end
@@ -29,13 +34,16 @@ function DiscoShimmer.attach(pot, parent)
 		clone.CanTouch = false
 		clone.CanQuery = false
 		clone.CastShadow = false
+		clone.Material = Enum.Material.Metal
+		clone.Reflectance = if tileIndex then 0.52 else 0.18
 		if tileIndex then
 			local appearance = clone:FindFirstChildWhichIsA("SurfaceAppearance")
 			if appearance then appearance:Destroy() end
 			clone.TextureID = ""
-			clone.Material = Enum.Material.Metal
 			clone.Color = silver
 			table.insert(tiles, clone)
+		else
+			clone.Color = bodySilver
 		end
 		clone.Parent = folder
 		table.insert(parts, {

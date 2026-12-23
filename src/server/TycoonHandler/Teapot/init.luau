@@ -170,7 +170,6 @@ local function createProximityPrompt(teapotInstance, teapotObject)
 	anchor.Parent = teapotInstance
 
 	local proximityPrompt = Instance.new("ProximityPrompt")
-	proximityPrompt.ObjectText = "Teapot"
 	proximityPrompt.ActionText = "Harvest"
 	proximityPrompt.HoldDuration = 1.5
 	proximityPrompt.RequiresLineOfSight = false
@@ -325,6 +324,9 @@ function Teapot:Init()
 	end)
 
 	CollectionService:AddTag(self.Instance, "Teapot")
+	if self.Name == "Disco" then
+		CollectionService:AddTag(self.Instance, "DiscoTeapot")
+	end
 	self:ConnectPromptEvents()
 end
 

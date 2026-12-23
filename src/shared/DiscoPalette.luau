@@ -1,10 +1,10 @@
 local palette = {
 	FadeSeconds = 8,
 	Colors = {
-		Color3.fromRGB(171, 112, 155),
-		Color3.fromRGB(110, 143, 175),
-		Color3.fromRGB(100, 156, 146),
-		Color3.fromRGB(170, 139, 108),
+		Color3.fromRGB(226, 182, 215),
+		Color3.fromRGB(182, 207, 234),
+		Color3.fromRGB(174, 226, 214),
+		Color3.fromRGB(235, 212, 179),
 	},
 }
 

@@ -248,7 +248,8 @@ for index, entry in ipairs(order) do
 
 	local nameLabel = text(face, "TextLabel", entry.name, 17, UDim2.fromOffset(80, 8), UDim2.new(1, -86, 0, 22))
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-	local sizeLabel = text(face, "TextLabel", entry.data.Type .. " plot", 12, UDim2.fromOffset(80, 32), UDim2.new(1, -86, 0, 16))
+	local plotLabel = if entry.data.Type == "ExtraLarge" then "X-Large" else entry.data.Type
+	local sizeLabel = text(face, "TextLabel", plotLabel .. " plot", 12, UDim2.fromOffset(80, 32), UDim2.new(1, -86, 0, 16))
 	sizeLabel.TextXAlignment = Enum.TextXAlignment.Left
 	local coin = Instance.new("ImageLabel")
 	coin.BackgroundTransparency = 1
@@ -329,13 +330,18 @@ player:GetAttributeChangedSignal("MaxPlotOrder"):Connect(refreshCards)
 
 local activeFilter = "All"
 local filters = {}
-for index, size in ipairs({ "All", "Small", "Medium", "Large" }) do
+for index, size in ipairs({ "All", "Small", "Medium", "Large", "ExtraLarge" }) do
 	local tabCase = frame(panel,
-		UDim2.new((index - 1) * 0.25, 20 - (index - 1) * 10, 0, 50),
-		UDim2.new(0.25, -14, 0, 29), cream)
+		UDim2.new((index - 1) * 0.2, 20 - (index - 1) * 8, 0, 50),
+		UDim2.new(0.2, -14, 0, 29), cream)
 	tabCase.BackgroundTransparency = 1
 	filters[size] = inset(tabCase, if size == activeFilter then lime else cream)
-	local tab = text(tabCase, "TextButton", size, 12, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
+	local label = if size == "ExtraLarge" then "X-Large" else size
+	local tab = text(tabCase, "TextButton", label, 12, UDim2.fromOffset(4, 4), UDim2.new(1, -8, 1, -8))
+	tab.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 12
+	limit.Parent = tab
 	tab.Activated:Connect(function()
 		stopPreview()
 		activeFilter = size
@@ -351,7 +357,7 @@ end
 
 local function updateLayout()
 	local compact = screen.AbsoluteSize.X < 1080
-	local top = if compact then 148 else 22
+	local top = if not compact then 22 elseif RunService:IsStudio() then 180 else 148
 	panel.Position = UDim2.new(0.5, 0, 0, top)
 	panel.Size = UDim2.new(1, -24, 1, -(top + 16))
 	local columns = if list.AbsoluteSize.X >= 540 then 2 else 1

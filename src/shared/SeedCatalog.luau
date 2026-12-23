@@ -8,9 +8,9 @@ local teapotData = {
 	["Diamond"]   = {Cost = 500, Type = "Large"},
 	["Emerald"]   = {Cost = 600, Type = "Large"},
 	["Heavenly"]  = {Cost = 750, Type = "Large"},
-	["Lilypad"]   = {Cost = 1000,Type = "Large"}, -- XL later
-	["Rainbow"]   = {Cost = 1250,Type = "Large"}, -- XL later
-	["StarPot"]   = {Cost = 1500,Type = "Large"}  -- XL later
+	["Lilypad"]   = {Cost = 1000,Type = "ExtraLarge"},
+	["Rainbow"]   = {Cost = 1250,Type = "ExtraLarge"},
+	["StarPot"]   = {Cost = 1500,Type = "ExtraLarge"}
 }
 
 return { Items = teapotData, PackSize = 4 }
