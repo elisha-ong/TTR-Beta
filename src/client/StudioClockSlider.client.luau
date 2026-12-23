@@ -5,11 +5,15 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local player = Players.LocalPlayer
+if player.Name:lower() ~= "seydou_x" then return end
+
 local remote = ReplicatedStorage:WaitForChild("StudioClockControl")
 local screen = Instance.new("ScreenGui")
 screen.Name = "StudioClockSlider"
 screen.DisplayOrder = 4
 screen.ResetOnSpawn = false
+screen.Enabled = false
 
 local cream = Color3.fromRGB(255, 229, 177)
 local ink = Color3.fromRGB(59, 29, 22)
@@ -26,11 +30,11 @@ panel.Parent = screen
 
 local title = Instance.new("TextLabel")
 title.BackgroundTransparency = 1
-title.Position = UDim2.fromOffset(10, 5)
-title.Size = UDim2.fromOffset(220, 23)
-title.Font = Enum.Font.Arcade
+title.Position = UDim2.fromOffset(10, 4)
+title.Size = UDim2.fromOffset(220, 25)
+title.Font = Enum.Font.BuilderSansMedium
 title.TextColor3 = ink
-title.TextSize = 12
+title.TextSize = 14
 title.Parent = panel
 
 local track = Instance.new("TextButton")
@@ -52,13 +56,13 @@ knob.Parent = track
 
 local resume = Instance.new("TextButton")
 resume.Text = "Resume automatic clock"
-resume.Font = Enum.Font.Arcade
-resume.TextSize = 11
+resume.Font = Enum.Font.FredokaOne
+resume.TextSize = 13
 resume.TextColor3 = ink
 resume.BackgroundColor3 = gold
 resume.BorderSizePixel = 0
-resume.Position = UDim2.fromOffset(15, 65)
-resume.Size = UDim2.fromOffset(210, 24)
+resume.Position = UDim2.fromOffset(15, 64)
+resume.Size = UDim2.fromOffset(210, 26)
 resume.Parent = panel
 
 local dragInput
@@ -87,6 +91,16 @@ local function moveSlider(x, force)
 	end
 end
 
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or UserInputService:GetFocusedTextBox() or input.KeyCode ~= Enum.KeyCode.F8 then return end
+	screen.Enabled = not screen.Enabled
+	if not screen.Enabled then
+		dragInput = nil
+		dragMinutes = nil
+	end
+	refresh()
+end)
+
 track.InputBegan:Connect(function(input)
 	if dragInput then return end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -110,4 +124,4 @@ resume.Activated:Connect(function() remote:FireServer(false) end)
 ReplicatedStorage:GetAttributeChangedSignal("CalendarMinutes"):Connect(refresh)
 ReplicatedStorage:GetAttributeChangedSignal("StudioClockMinutes"):Connect(refresh)
 refresh()
-screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+screen.Parent = player:WaitForChild("PlayerGui")

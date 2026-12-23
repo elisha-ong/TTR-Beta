@@ -6,8 +6,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local TeapotData = require(script.Parent.TeapotData)
 local TeapotEffects = require(script.TeapotEffects)
 local discoPalette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DiscoPalette"))
-local smallTeapotSize = require(ReplicatedStorage.Shared:WaitForChild("SmallTeapotSizing"))
-local smallSeedType = require(ReplicatedStorage.Shared.Enums).seedTypes.Small
+local getUtahSize = require(ReplicatedStorage.Shared:WaitForChild("SmallTeapotSizing"))
 
 local Teapot = {}
 Teapot.__index = Teapot
@@ -277,8 +276,9 @@ function Teapot:Init()
 	self.LegacyBaseDepth = templateSize.Z
 	self.LegacyProportionalDepth = templateSize.Z
 		* math.max(1, math.min(templateScaleLimit.X, templateScaleLimit.Y, templateScaleLimit.Z))
-	self.UsesUtahProportions = TeapotData[self.Name].Type == smallSeedType
-	self.BaseSize = if self.UsesUtahProportions then smallTeapotSize(templateSize) else templateSize
+	local utahSize = getUtahSize(templateSize, self.Name)
+	self.UsesUtahProportions = utahSize ~= nil
+	self.BaseSize = utahSize or templateSize
 	self.Instance.Size = self.BaseSize
 	local scaleLimit = sizeLimit / self.BaseSize
 	local maxScale = math.max(1, math.min(scaleLimit.X, scaleLimit.Y, scaleLimit.Z))

@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
+local drawCozy = require(script.Parent:WaitForChild("CozyHudArt"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -30,12 +31,12 @@ local function box(parent, x, y, width, height, color)
 	return frame
 end
 
-local function textLabel(parent, x, y, width, height, size, value, clickable)
+local function textLabel(parent, x, y, width, height, size, value, clickable, bold)
 	local label = Instance.new(if clickable then "TextButton" else "TextLabel")
 	label.BackgroundTransparency = 1
 	label.Position = UDim2.fromOffset(x, y)
 	label.Size = UDim2.fromOffset(width, height)
-	label.Font = Enum.Font.Arcade
+	label.Font = if clickable or bold then Enum.Font.FredokaOne else Enum.Font.BuilderSansMedium
 	label.TextSize = size
 	label.TextColor3 = ink
 	label.Text = value
@@ -61,10 +62,7 @@ local function draw(parent, kind, pixels)
 end
 
 local assets = {
-	cash = "80779697269426",
-	clock = "114597476509296",
-	hotbar = "103184559249588",
-	teleport = "104637251947502",
+	sun = "139483485177839",
 	moon = "85005036732877",
 	can = "86163280554251",
 	seed = "102927723132754",
@@ -82,11 +80,17 @@ local function imageAsset(parent, assetId)
 	return image
 end
 
-local function signArtwork(parent, width, height, assetId)
+local function cozySign(parent, width, height, sprite)
 	local container = box(parent, 0, 0, width, height)
-	local artwork = imageAsset(container, assetId)
-	artwork.Name = "SignArtwork"
-	return container, artwork
+	drawCozy(container, sprite, width, height, 12)
+	return container
+end
+
+local function woodenPanel(parent, width, height, fill)
+	local container = box(parent, 0, 0, width, height)
+	box(container, 6, 6, width - 12, height - 12, fill)
+	drawCozy(container, "hotbar", width, height, 12)
+	return container
 end
 
 local signs = box(gui, 0, 0, 244, 156)
@@ -99,9 +103,13 @@ for _, x in { 49, 183 } do
 	box(connectors, x + 4, 76, 2, 29, edge)
 end
 
-local cash = signArtwork(signs, 180, 60, assets.cash)
+local signFill = Color3.fromRGB(235, 202, 159)
+local cash = woodenPanel(signs, 180, 60, signFill)
 cash.Position = UDim2.fromOffset(32, 96)
-local cashText = textLabel(cash, 55, 9, 111, 42, 24, "$0")
+local cashCoin = box(cash, 16, 15, 30, 30)
+drawCozy(cashCoin, "coin", 30, 30)
+local cashText = textLabel(cash, 52, 7, 116, 46, 24, "$0")
+cashText.TextXAlignment = Enum.TextXAlignment.Center
 cashText.TextScaled = true
 local cashTextSize = Instance.new("UITextSizeConstraint")
 cashTextSize.MaxTextSize = 24
@@ -113,39 +121,28 @@ end
 player:GetAttributeChangedSignal("Cash"):Connect(updateCash)
 updateCash()
 
-local clock = signArtwork(signs, 244, 82, assets.clock)
-local clockText = textLabel(clock, 92, 10, 137, 30, 23, "--:--")
-local seasonText = textLabel(clock, 92, 45, 137, 24, 14, "")
-local nightBadge = box(clock, 15, 13, 67, 56, cream)
+local clock = woodenPanel(signs, 244, 82, signFill)
+box(clock, 86, 16, 2, 50, wood)
+-- The divider ends at x=88 and the frame's inner edge is at x=234.
+local clockTextX, clockTextWidth = 95, 132
+box(clock, clockTextX, 41, clockTextWidth, 2, wood)
+local clockText = textLabel(clock, clockTextX, 12, clockTextWidth, 28, 23, "--:--")
+local seasonText = textLabel(clock, clockTextX, 41, clockTextWidth, 27, 14, "")
+seasonText.TextXAlignment = Enum.TextXAlignment.Center
+seasonText.TextYAlignment = Enum.TextYAlignment.Center
+local dayBadge = box(clock, 15, 13, 67, 56)
+imageAsset(dayBadge, assets.sun).ScaleType = Enum.ScaleType.Fit
+local nightBadge = box(clock, 15, 13, 67, 56)
 nightBadge.Name = "NightBadge"
 nightBadge.ZIndex = 2
 nightBadge.Visible = false
-local fallbackMoon = box(nightBadge, 10, 4, 48, 48, Color3.fromRGB(39, 58, 105))
-local moonPixels = {
-	"..mmm...",
-	".mmm....",
-	"mmm.....",
-	"mmm....m",
-	"mmm...mm",
-	".mmmmmm.",
-	"..mmmm..",
-}
-for y, row in ipairs(moonPixels) do
-	for x = 1, #row do
-		if row:sub(x, x) == "m" then
-			box(fallbackMoon, (x - 1) * 5 + 4, (y - 1) * 5 + 6, 5, 5, cream)
-		end
-	end
-end
-local nightArtwork = imageAsset(nightBadge, assets.moon)
-nightArtwork.ScaleType = Enum.ScaleType.Fit
-nightArtwork.ZIndex = fallbackMoon.ZIndex + 1
+imageAsset(nightBadge, assets.moon).ScaleType = Enum.ScaleType.Fit
 local seasonNames = { SPRING = "Spring", SUMMER = "Summer", FALL = "Fall", WINTER = "Winter" }
 local season
 local function updateSeasonLabel()
 	local name = seasonNames[season or ReplicatedStorage:GetAttribute("CurrentSeason")]
 	local day = ReplicatedStorage:GetAttribute("CalendarDay")
-	seasonText.Text = if name and day then name .. " / Day " .. day else name or ""
+	seasonText.Text = if name and day then string.format("%s / Day %s", name, tostring(day)) else name or ""
 end
 local function updateClock()
 	local minutes = ReplicatedStorage:GetAttribute("CalendarMinutes")
@@ -153,6 +150,7 @@ local function updateClock()
 	local hour = math.floor(minutes / 60)
 	clockText.Text = string.format("%d:%02d %s", (hour - 1) % 12 + 1, minutes % 60, if hour < 12 then "AM" else "PM")
 	nightBadge.Visible = hour < 6 or hour >= 18
+	dayBadge.Visible = not nightBadge.Visible
 end
 ReplicatedStorage:GetAttributeChangedSignal("CurrentSeason"):Connect(function()
 	season = ReplicatedStorage:GetAttribute("CurrentSeason")
@@ -174,10 +172,10 @@ bottom.Name = "BottomHud"
 bottom.Size = UDim2.fromScale(1, 1)
 bottom.BackgroundTransparency = 1
 bottom.Parent = gui
-local bar = signArtwork(bottom, 553, 83, assets.hotbar)
+local bar = woodenPanel(bottom, 553, 83, Color3.fromRGB(108, 60, 42))
 bar.AnchorPoint = Vector2.new(0.5, 1)
 bar.Position = UDim2.new(0.5, 0, 1, -14)
-local travel = signArtwork(bottom, 174, 66, assets.teleport)
+local travel = cozySign(bottom, 174, 66, "travel")
 local signsScale = Instance.new("UIScale", signs)
 local shopPanels = {}
 local function updateShopVisibility()
@@ -191,9 +189,9 @@ local function updateShopVisibility()
 	end
 	local compactShop = open and gui.AbsoluteSize.X < 1080
 	bar.Visible = not open
-	clock.Visible = not compactShop
-	connectors.Visible = not compactShop
-	travel.Visible = not compactShop
+	clock.Visible = not open
+	connectors.Visible = not open
+	travel.Visible = not open
 	if compactShop and RunService:IsStudio() then
 		cash.Position = UDim2.fromOffset(64, 102 / signsScale.Scale)
 	else
@@ -227,16 +225,13 @@ end
 playerGui.DescendantAdded:Connect(watchShopPanel)
 for _, instance in playerGui:GetDescendants() do watchShopPanel(instance) end
 
-local activeName = textLabel(bar, 0, -28, 553, 25, 17, "")
+local activeName = textLabel(bar, 0, -30, 553, 27, 17, "")
 activeName.TextStrokeColor3 = cream
 activeName.TextStrokeTransparency = 0
 travel.AnchorPoint = Vector2.new(1, 1)
 travel.Position = UDim2.new(1, -12, 1, -14)
-local travelButton = textLabel(travel, 67, 9, 93, 48, 14, "Teleport")
-travelButton.TextScaled = true
-local travelTextSize = Instance.new("UITextSizeConstraint")
-travelTextSize.MaxTextSize = 14
-travelTextSize.Parent = travelButton
+local travelButton = textLabel(travel, 10, 14, 154, 38, 16, "Teleport to Shop", false, true)
+travelButton.TextWrapped = false
 local travelHitArea = textLabel(travel, 0, 0, 174, 66, 14, "", true)
 local remotes = ReplicatedStorage:WaitForChild("RemoteEvents")
 travelHitArea.Activated:Connect(function()
@@ -260,6 +255,9 @@ local character
 local connections = {}
 local inventory = {}
 local slots = {}
+local selectedSlot = box(bar, 0, 0, 60, 56)
+drawCozy(selectedSlot, "selected", 60, 56)
+selectedSlot.Visible = false
 local page = 1
 local function selectSlot(index)
 	local tool = inventory[(page - 1) * slotsPerPage + index]
@@ -272,24 +270,21 @@ local function selectSlot(index)
 	end
 end
 for index = 1, slotsPerPage do
-	-- Centers measured from the uploaded eight-slot frame.
-	local slotCenter = 52 + (index - 1) * 64.3
+	local slotCenter = 45.5 + (index - 1) * 66
 	local tile = box(bar, slotCenter - 30, 14, 60, 56)
-	local selected = box(tile, 0, 0, 20, 5)
-	selected.AnchorPoint = Vector2.new(0.5, 0.5)
-	selected.Position = UDim2.new(0.5, 3, 1, -7)
-	box(selected, 0, 1, 20, 3, wood)
-	box(selected, 2, 0, 16, 5, wood)
-	box(selected, 3, 1, 14, 3, Color3.fromRGB(237, 157, 43))
-	selected.Visible = false
+	local slotArt = box(tile, 0, 0, 60, 56)
+	drawCozy(slotArt, "slot", 60, 56)
 	local icon = box(tile, 0, 0, 36, 36)
+	icon.ZIndex = 2
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.Position = UDim2.fromScale(0.5, 0.5)
 	local number = textLabel(tile, 5, 44, 17, 14, 12, tostring(index))
+	number.ZIndex = 2
 	number.TextXAlignment = Enum.TextXAlignment.Left
 	local button = textLabel(tile, 0, 0, 60, 56, 12, "", true)
+	button.ZIndex = 3
 	button.Activated:Connect(function() selectSlot(index) end)
-	slots[index] = { selected = selected, icon = icon, tool = false }
+	slots[index] = { root = tile, artwork = slotArt, icon = icon, tool = false }
 end
 local nextPage = textLabel(bar, 465, -28, 76, 25, 14, "", true)
 nextPage.BackgroundColor3 = cream
@@ -310,6 +305,7 @@ local function refreshInventory()
 	nextPage.BackgroundTransparency = if pages > 1 then 0 else 1
 	nextPage.Text = page .. "/" .. pages .. " >"
 	activeName.Text = ""
+	selectedSlot.Visible = false
 	for index, slot in ipairs(slots) do
 		local tool = inventory[(page - 1) * slotsPerPage + index]
 		if tool ~= slot.tool then
@@ -345,11 +341,18 @@ local function refreshInventory()
 				else
 					draw(box(slot.icon, 2, 2, 32, 32), kind, 4)
 				end
+				for _, artwork in slot.icon:GetDescendants() do
+					if artwork:IsA("GuiObject") then
+						artwork.ZIndex = slot.icon.ZIndex
+					end
+				end
 			end
 		end
 		local equipped = tool and tool.Parent == character
-		slot.selected.Visible = equipped == true
+		slot.artwork.Visible = not equipped
 		if equipped then
+			selectedSlot.Parent = slot.root
+			selectedSlot.Visible = true
 			local quantity = tool:GetAttribute("Quantity")
 			local seedName = tool:GetAttribute("SeedName")
 			local label = if type(quantity) == "number" and type(seedName) == "string"
@@ -377,7 +380,7 @@ local function bindCharacter(newCharacter)
 	table.clear(connections)
 	character = newCharacter
 	local function updateTravel()
-		travelButton.Text = if character:GetAttribute("AtShop") then "Back to Tycoon" else "Teleport"
+		travelButton.Text = if character:GetAttribute("AtShop") then "Teleport to Tycoon" else "Teleport to Shop"
 	end
 	table.insert(connections, character:GetAttributeChangedSignal("AtShop"):Connect(updateTravel))
 	table.insert(connections, character.ChildAdded:Connect(queueRefresh))

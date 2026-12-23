@@ -25,7 +25,8 @@ local studioClockMinutes
 if RunService:IsStudio() then
     local clockControl = Instance.new("RemoteEvent")
     clockControl.Name = "StudioClockControl"
-    clockControl.OnServerEvent:Connect(function(_, minutes)
+    clockControl.OnServerEvent:Connect(function(player, minutes)
+        if player.Name:lower() ~= "seydou_x" then return end
         if minutes == false then
             studioClockMinutes = nil
         elseif type(minutes) == "number" and minutes >= 0 and minutes < MINUTES_PER_DAY then

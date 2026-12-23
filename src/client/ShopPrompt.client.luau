@@ -9,8 +9,9 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeedCatalog"))
 local discoPalette = require(ReplicatedStorage.Shared:WaitForChild("DiscoPalette"))
-local smallTeapotSize = require(ReplicatedStorage.Shared:WaitForChild("SmallTeapotSizing"))
+local getUtahSize = require(ReplicatedStorage.Shared:WaitForChild("SmallTeapotSizing"))
 local DiscoShimmer = require(script.Parent:WaitForChild("DiscoShimmer"))
+local drawCozy = require(script.Parent:WaitForChild("CozyHudArt"))
 local seedTypes = require(ReplicatedStorage.Shared.Enums).seedTypes
 local buySeeds = ReplicatedStorage:WaitForChild("RemoteEvents"):WaitForChild("BuySeeds")
 local teapots = ReplicatedStorage:WaitForChild("Teapots")
@@ -18,13 +19,9 @@ local teapots = ReplicatedStorage:WaitForChild("Teapots")
 local ink = Color3.fromRGB(59, 29, 22)
 local wood = Color3.fromRGB(151, 71, 38)
 local trim = Color3.fromRGB(215, 142, 74)
-local cream = Color3.fromRGB(255, 229, 177)
+local cream = Color3.fromRGB(235, 202, 159)
 local gold = Color3.fromRGB(246, 191, 89)
-local moss = Color3.fromRGB(133, 156, 64)
-local muted = Color3.fromRGB(209, 189, 150)
-local parchment = Color3.fromRGB(255, 241, 198)
-local lime = Color3.fromRGB(184, 215, 104)
-local greenShade = Color3.fromRGB(106, 144, 49)
+local parchment = Color3.fromRGB(246, 220, 181)
 
 local function frame(parent, position, size, color)
 	local result = Instance.new("Frame")
@@ -34,6 +31,13 @@ local function frame(parent, position, size, color)
 	result.Size = size
 	result.Parent = parent
 	return result
+end
+
+local function buttonArt(parent, sprite, position, size, width, height)
+	local artwork = frame(parent, position, size, cream)
+	artwork.BackgroundTransparency = 1
+	drawCozy(artwork, sprite, width, height)
+	return artwork
 end
 
 local function inset(parent, fill)
@@ -59,8 +63,9 @@ local function addTeapotPreview(parent, name)
 
 	local preview = source:Clone()
 	if not preview then return end
-	if preview:IsA("BasePart") and catalog.Items[name].Type == "Small" then
-		preview.Size = smallTeapotSize(preview.Size)
+	if preview:IsA("BasePart") then
+		local utahSize = getUtahSize(preview.Size, name)
+		if utahSize then preview.Size = utahSize end
 	end
 	for _, descendant in preview:GetDescendants() do
 		if descendant:IsA("LuaSourceContainer") or descendant:IsA("ProximityPrompt")
@@ -120,11 +125,11 @@ local function addTeapotPreview(parent, name)
 	end
 end
 
-local function text(parent, class, value, size, position, bounds)
+local function text(parent, class, value, size, position, bounds, bold)
 	local result = Instance.new(class)
 	result.BackgroundTransparency = 1
 	result.BorderSizePixel = 0
-	result.Font = Enum.Font.Arcade
+	result.Font = if class == "TextButton" or bold then Enum.Font.FredokaOne else Enum.Font.BuilderSansMedium
 	result.Text = value
 	result.TextColor3 = ink
 	result.TextSize = size
@@ -152,21 +157,18 @@ local panel = frame(screen, UDim2.new(0.5, 0, 0, 20), UDim2.new(1, -24, 1, -40),
 panel.Name = "SeedCatalogPanel"
 panel.AnchorPoint = Vector2.new(0.5, 0)
 panel.Active = true
+panel.BackgroundTransparency = 1
 local panelSize = Instance.new("UISizeConstraint")
 panelSize.MaxSize = Vector2.new(780, 720)
 panelSize.Parent = panel
 
-frame(panel, UDim2.fromOffset(4, 4), UDim2.new(1, -8, 1, -8), wood)
-frame(panel, UDim2.fromOffset(8, 8), UDim2.new(1, -16, 1, -16), trim)
-frame(panel, UDim2.fromOffset(12, 12), UDim2.new(1, -24, 1, -24), cream)
-for _, x in { UDim2.fromOffset(4, 4), UDim2.new(1, -21, 0, 4) } do
-	frame(panel, x, UDim2.fromOffset(17, 9), moss)
-end
+frame(panel, UDim2.fromOffset(6, 6), UDim2.new(1, -12, 1, -12), cream)
+drawCozy(panel, "hotbar", nil, nil, 12)
 
-text(panel, "TextLabel", "Teapot Seed Shop", 18, UDim2.fromOffset(18, 14), UDim2.new(1, -72, 0, 30))
-local close = text(panel, "TextButton", "X", 21, UDim2.new(1, -49, 0, 13), UDim2.fromOffset(35, 32))
-close.BackgroundTransparency = 0
-close.BackgroundColor3 = gold
+text(panel, "TextLabel", "Teapot Seed Shop", 21, UDim2.fromOffset(18, 11), UDim2.new(1, -72, 0, 36), true)
+local closeArt = buttonArt(panel, "shopClose", UDim2.new(1, -49, 0, 13), UDim2.fromOffset(30, 32), 30, 32)
+local close = text(closeArt, "TextButton", "", 18, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
+close.Name = "CloseShop"
 close.Activated:Connect(function() screen.Enabled = false end)
 
 local list = Instance.new("ScrollingFrame")
@@ -174,7 +176,7 @@ list.Name = "SeedCards"
 list.BackgroundTransparency = 1
 list.BorderSizePixel = 0
 list.Position = UDim2.fromOffset(20, 88)
-list.Size = UDim2.new(1, -40, 1, -106)
+list.Size = UDim2.new(1, -40, 1, -102)
 list.CanvasSize = UDim2.fromOffset(0, 0)
 list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 list.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -221,7 +223,8 @@ local function refreshBuy(card)
 	local locked = (player:GetAttribute("MaxPlotOrder") or 0) < card.requiredOrder
 	local affordable = not locked and type(cash) == "number" and cash >= card.cost
 	card.lock.Visible = locked
-	card.buttonFace.BackgroundColor3 = if affordable then lime else muted
+	card.buttonFace.Visible = affordable and not card.pending
+	card.disabledFace.Visible = not card.buttonFace.Visible
 	card.buy.AutoButtonColor = affordable and not card.pending
 	card.buy.Text = if locked then "Locked" else card.message or (if card.pending then "Buying..."
 		else string.format("Buy %d", catalog.PackSize))
@@ -246,10 +249,10 @@ for index, entry in ipairs(order) do
 	frame(lockIcon, UDim2.fromOffset(8, 12), UDim2.fromOffset(2, 5), ink)
 	frame(face, UDim2.fromOffset(70, 8), UDim2.new(0, 2, 1, -16), trim)
 
-	local nameLabel = text(face, "TextLabel", entry.name, 17, UDim2.fromOffset(80, 8), UDim2.new(1, -86, 0, 22))
+	local nameLabel = text(face, "TextLabel", entry.name, 18, UDim2.fromOffset(80, 7), UDim2.new(1, -86, 0, 25), true)
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 	local plotLabel = if entry.data.Type == "ExtraLarge" then "X-Large" else entry.data.Type
-	local sizeLabel = text(face, "TextLabel", plotLabel .. " plot", 12, UDim2.fromOffset(80, 32), UDim2.new(1, -86, 0, 16))
+	local sizeLabel = text(face, "TextLabel", plotLabel .. " plot", 14, UDim2.fromOffset(80, 31), UDim2.new(1, -86, 0, 21))
 	sizeLabel.TextXAlignment = Enum.TextXAlignment.Left
 	local coin = Instance.new("ImageLabel")
 	coin.BackgroundTransparency = 1
@@ -258,15 +261,17 @@ for index, entry in ipairs(order) do
 	coin.Image = "rbxassetid://80837619307808"
 	coin.ResampleMode = Enum.ResamplerMode.Pixelated
 	coin.Parent = face
-	local price = text(face, "TextLabel", "$" .. entry.data.Cost, 12, UDim2.fromOffset(100, 59), UDim2.fromOffset(60, 20))
+	local price = text(face, "TextLabel", "$" .. entry.data.Cost, 14, UDim2.fromOffset(100, 58), UDim2.fromOffset(60, 22))
 	price.TextXAlignment = Enum.TextXAlignment.Left
 
-	local buttonCase = frame(face, UDim2.new(1, -90, 1, -33), UDim2.fromOffset(86, 28), greenShade)
-	local buttonFace = inset(buttonCase, lime)
-	local buy = text(buttonCase, "TextButton", "", 11, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1))
+	local buttonPosition = UDim2.new(1, -90, 1, -33)
+	local buttonSize = UDim2.fromOffset(86, 28)
+	local buttonFace = buttonArt(face, "shopActive", buttonPosition, buttonSize, 86, 28)
+	local disabledFace = buttonArt(face, "shopTab", buttonPosition, buttonSize, 86, 28)
+	local buy = text(face, "TextButton", "", 13, buttonPosition, buttonSize)
 
 	local state = {
-		root = card, buy = buy, buttonFace = buttonFace, lock = lock,
+		root = card, buy = buy, buttonFace = buttonFace, disabledFace = disabledFace, lock = lock,
 		cost = entry.data.Cost, size = entry.data.Type, requiredOrder = seedTypes[entry.data.Type].Order,
 	}
 	cards[entry.name] = state
@@ -331,22 +336,26 @@ player:GetAttributeChangedSignal("MaxPlotOrder"):Connect(refreshCards)
 local activeFilter = "All"
 local filters = {}
 for index, size in ipairs({ "All", "Small", "Medium", "Large", "ExtraLarge" }) do
-	local tabCase = frame(panel,
-		UDim2.new((index - 1) * 0.2, 20 - (index - 1) * 8, 0, 50),
+	local tabCase = frame(panel, UDim2.new((index - 1) * 0.2, 20 - (index - 1) * 8, 0, 50),
 		UDim2.new(0.2, -14, 0, 29), cream)
 	tabCase.BackgroundTransparency = 1
-	filters[size] = inset(tabCase, if size == activeFilter then lime else cream)
+	local inactive = buttonArt(tabCase, "shopTab", UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1), nil, 29)
+	local active = buttonArt(tabCase, "shopActive", UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1), nil, 29)
+	active.Visible = size == activeFilter
+	inactive.Visible = size ~= activeFilter
+	filters[size] = { active = active, inactive = inactive }
 	local label = if size == "ExtraLarge" then "X-Large" else size
-	local tab = text(tabCase, "TextButton", label, 12, UDim2.fromOffset(4, 4), UDim2.new(1, -8, 1, -8))
+	local tab = text(tabCase, "TextButton", label, 14, UDim2.fromOffset(4, 2), UDim2.new(1, -8, 1, -4))
 	tab.TextScaled = true
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 12
+	limit.MaxTextSize = 14
 	limit.Parent = tab
 	tab.Activated:Connect(function()
 		stopPreview()
 		activeFilter = size
-		for filter, button in filters do
-			button.BackgroundColor3 = if filter == activeFilter then lime else cream
+		for filter, artwork in filters do
+			artwork.active.Visible = filter == activeFilter
+			artwork.inactive.Visible = filter ~= activeFilter
 		end
 		for _, card in cards do
 			card.root.Visible = activeFilter == "All" or card.size == activeFilter
@@ -357,9 +366,10 @@ end
 
 local function updateLayout()
 	local compact = screen.AbsoluteSize.X < 1080
-	local top = if not compact then 22 elseif RunService:IsStudio() then 180 else 148
+	local top = if not compact then 12 elseif RunService:IsStudio() then 180 else 148
+	local bottom = if compact then 16 else 8
 	panel.Position = UDim2.new(0.5, 0, 0, top)
-	panel.Size = UDim2.new(1, -24, 1, -(top + 16))
+	panel.Size = UDim2.new(1, -24, 1, -(top + bottom))
 	local columns = if list.AbsoluteSize.X >= 540 then 2 else 1
 	grid.FillDirectionMaxCells = columns
 	grid.CellSize = UDim2.new(1 / columns, if columns == 2 then -12 else -7, 0, 102)

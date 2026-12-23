@@ -4,25 +4,24 @@ local TweenService = game:GetService("TweenService")
 local Input = game:GetService("UserInputService")
 
 local assets = require(script.Parent.ProximityPromptAssets)
+local drawCozy = require(script.Parent:WaitForChild("CozyHudArt"))
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local visible = {}
 
 local ink = Color3.fromRGB(53, 28, 19)
 local wood = Color3.fromRGB(151, 78, 44)
-local cream = Color3.fromRGB(255, 229, 178)
-local moss = Color3.fromRGB(155, 191, 47)
+local cream = Color3.fromRGB(235, 202, 159)
 local promptWidth = 208
 local promptHeight = 76
 local promptScale = 0.62
--- Horizontal bounds of the cream compartment in the divider artwork.
+-- Keep the keycap centered between the inside edge and the divider.
 local keycapLeftEdge = 16.5
 local dividerLeftEdge = 75.5
 local keycapCenter = Vector2.new((keycapLeftEdge + dividerLeftEdge) / 2, 38)
 local keycapSize = 44
 -- Align the visible glyph to the cream face in each sprite.
-local idleFaceCenter = keycapCenter + Vector2.new(1.5, -1.8)
-local holdFaceCenter = keycapCenter + Vector2.new(1.5, -2)
+local faceCenter = keycapCenter + Vector2.new(1, -1)
 
 local function block(parent, x, y, width, height, color, layer)
 	local part = Instance.new("Frame")
@@ -54,42 +53,45 @@ local function makeHoldKeycap(panel)
 	local ring = block(panel, keycapCenter.X - half, keycapCenter.Y - half, size, size, ink, 5)
 	ring.BackgroundTransparency = 1
 	ring.Visible = false
-	local track = art(ring, assets.HoldKeycap, 0, 0, size, size, 5)
-	track.ImageColor3 = Color3.fromRGB(151, 119, 85)
-	local faceInset = 9
-	local faceSize = size - faceInset * 2
-	local center = block(ring, faceInset, faceInset, faceSize, faceSize, cream, 6)
-	center.BackgroundTransparency = 1
-	center.ClipsDescendants = true
-	art(center, assets.HoldKeycap, -faceInset, -faceInset, size, size, 6)
-	local quadrants = {
-		{half, 0, 1, 0},
-		{half, half, 0, 1},
-		{0, half, -1, 0},
-		{0, 0, 0, -1},
+	-- Keep the straight edges in separate clips so each edge fills lengthwise.
+	local edge = 4
+	local side = size - 2 * edge
+	local segments = {
+		{half, 0, half, edge, 1, 0},
+		{size - edge, edge, edge, side, 0, 1},
+		{0, size - edge, size, edge, -1, 0},
+		{0, edge, edge, side, 0, -1},
+		{0, 0, half, edge, 1, 0},
 	}
+	local perimeter = 2 * (size + side)
 	local clips = {}
-	for index = 1, #quadrants do
+	for index = 1, #segments do
 		local clip = block(ring, 0, 0, 0, 0, ink, 5)
 		clip.BackgroundTransparency = 1
 		clip.ClipsDescendants = true
-		local image = art(clip, assets.ProgressRing, 0, 0, size, size, 6)
-		clips[index] = { clip, image }
+		local outline = block(clip, 0, 0, size, size, ink, 6)
+		outline.BackgroundTransparency = 1
+		drawCozy(outline, "slotRing", size, size)
+		for _, pixel in outline:GetChildren() do pixel.ZIndex = 6 end
+		clips[index] = {clip, outline}
 	end
 
 	local progress = Instance.new("NumberValue")
 	progress.Parent = ring
 	local function update()
-		for index, quadrant in quadrants do
-			local x, y, dx, dy = table.unpack(quadrant)
-			local extent = half * math.clamp(progress.Value * 4 - (index - 1), 0, 1)
-			if dx < 0 then x += half - extent end
-			if dy < 0 then y += half - extent end
-			local clip, image = table.unpack(clips[index])
+		local distance = progress.Value * perimeter
+		for index, segment in segments do
+			local x, y, width, height, dx, dy = table.unpack(segment)
+			local length = if dx == 0 then height else width
+			local extent = math.clamp(distance, 0, length)
+			distance -= length
+			if dx < 0 then x += width - extent end
+			if dy < 0 then y += height - extent end
+			local clip, outline = table.unpack(clips[index])
 			clip.Visible = extent > 0
 			clip.Position = UDim2.fromOffset(x, y)
-			clip.Size = UDim2.fromOffset(if dx == 0 then half else extent, if dy == 0 then half else extent)
-			image.Position = UDim2.fromOffset(-x, -y)
+			clip.Size = UDim2.fromOffset(if dx == 0 then width else extent, if dy == 0 then height else extent)
+			outline.Position = UDim2.fromOffset(-x, -y)
 		end
 	end
 	progress.Changed:Connect(update)
@@ -97,12 +99,12 @@ local function makeHoldKeycap(panel)
 	return progress, ring
 end
 
-local function label(parent, x, y, width, height, maxSize, alignment)
+local function label(parent, x, y, width, height, maxSize, alignment, bold)
 	local text = Instance.new("TextLabel")
 	text.BackgroundTransparency = 1
 	text.Position = UDim2.fromOffset(x, y)
 	text.Size = UDim2.fromOffset(width, height)
-	text.Font = Enum.Font.Arcade
+	text.Font = if bold then Enum.Font.FredokaOne else Enum.Font.BuilderSansMedium
 	text.TextColor3 = ink
 	text.TextXAlignment = alignment
 	text.TextScaled = true
@@ -112,11 +114,6 @@ local function label(parent, x, y, width, height, maxSize, alignment)
 	limit.Parent = text
 	text.Parent = parent
 	return text
-end
-
-local function steppedBox(parent, x, y, w, h, color, layer)
-	block(parent, x + 4, y, w - 8, h, color, layer)
-	block(parent, x, y + 4, w, h - 8, color, layer)
 end
 
 local function hide(prompt)
@@ -188,38 +185,25 @@ local function show(prompt, inputType)
 	scale.Scale = promptScale
 	scale.Parent = panel
 
-	if not art(panel, assets.Panel, 0, 0, promptWidth, promptHeight, 1) then
-		steppedBox(panel, 0, 0, promptWidth, promptHeight, ink, 1)
-		steppedBox(panel, 3, 3, 202, 70, wood, 2)
-		steppedBox(panel, 7, 7, 194, 62, cream, 3)
-		for _, x in {4, 190} do
-			for _, y in {4, 60} do
-				steppedBox(panel, x, y, 14, 12, moss, 4)
-			end
-		end
-		block(panel, 76, 22, 2, 37, wood, 4)
-	end
+	block(panel, 6, 6, promptWidth - 12, promptHeight - 12, cream, 1)
+	drawCozy(panel, "hotbar", promptWidth, promptHeight, 12)
+	block(panel, 76, 18, 2, 40, wood, 4)
 
 	local touch = inputType == Enum.ProximityPromptInputType.Touch
 	local gamepad = inputType == Enum.ProximityPromptInputType.Gamepad
 	local hold = prompt.HoldDuration > 0
+	local capSize = keycapSize
+	local capX, capY = keycapCenter.X - capSize / 2, keycapCenter.Y - capSize / 2
+	local keycap = block(panel, capX, capY, capSize, capSize, cream, 3)
+	keycap.BackgroundTransparency = 1
+	drawCozy(keycap, "slot", capSize, capSize)
 	local touchArt = touch and art(panel, assets.Touch, keycapCenter.X - 10, keycapCenter.Y - 13, 20, 26, 7)
-	local idleKeycap
-	local keyGlyph
 	if not touchArt then
-		local capSize = keycapSize
-		local capX, capY = keycapCenter.X - capSize / 2, keycapCenter.Y - capSize / 2
-		idleKeycap = art(panel, assets.Keycap, capX, capY, capSize, capSize, 6)
-		if not idleKeycap then
-			steppedBox(panel, capX, capY, capSize, capSize, ink, 4)
-			steppedBox(panel, capX + 3, capY + 3, capSize - 6, capSize - 7, wood, 5)
-			block(panel, capX + 6, capY + 6, capSize - 12, capSize - 14, cream, 5)
-		end
 		local code = if gamepad then prompt.GamepadKeyCode else prompt.KeyboardKeyCode
 		local key = Input:GetStringForKeyCode(code)
 		if key == "" then key = code.Name:gsub("^Button", "") end
 		if not touch and not gamepad and key == "E" then
-			keyGlyph = block(panel, idleFaceCenter.X, idleFaceCenter.Y, 10, 14, ink, 7)
+			local keyGlyph = block(panel, faceCenter.X, faceCenter.Y, 10, 14, ink, 7)
 			keyGlyph.AnchorPoint = Vector2.new(0.5, 0.5)
 			keyGlyph.BackgroundTransparency = 1
 			block(keyGlyph, 0, 0, 2, 14, ink, 7)
@@ -228,24 +212,24 @@ local function show(prompt, inputType)
 			block(keyGlyph, 2, 12, 8, 2, ink, 7)
 		else
 			local keyLabel = label(panel, capX + 3, capY + 2, capSize - 6, capSize - 6,
-				if touch then 13 elseif hold then 17 else 21, Enum.TextXAlignment.Center)
+				if touch then 13 elseif hold then 17 else 21, Enum.TextXAlignment.Center, true)
 			keyLabel.ZIndex = 7
 			keyLabel.Text = if touch then "Tap" else key
 		end
 	end
 
 	if kind == "Harvest" or kind == "Shop" then
-		local action = label(panel, 83, 23, 108, 30, 17, Enum.TextXAlignment.Center)
+		local action = label(panel, 83, 18, 108, 40, 20, Enum.TextXAlignment.Center, true)
 		action.TextYAlignment = Enum.TextYAlignment.Center
 		action.Text = if kind == "Shop" then "Shop" else prompt.ActionText
 	else
-		local title = label(panel, 86, 15, 104, 20, 17, Enum.TextXAlignment.Left)
+		local title = label(panel, 86, 12, 104, 25, 18, Enum.TextXAlignment.Left, true)
 		title.Text = if prompt.ObjectText ~= "" then prompt.ObjectText else kind
-		local action = label(panel, 86, 35, 104, 18, 14, Enum.TextXAlignment.Left)
+		local action = label(panel, 86, 36, 104, 23, 15, Enum.TextXAlignment.Left)
 		action.Text = prompt.ActionText
 	end
 	local progress, holdKeycap
-	if hold and assets.HoldKeycap ~= "" then
+	if hold then
 		progress, holdKeycap = makeHoldKeycap(panel)
 	end
 
@@ -264,8 +248,6 @@ local function show(prompt, inputType)
 		if progress then
 			progress.Value = 0
 			holdKeycap.Visible = false
-			if idleKeycap then idleKeycap.Visible = true end
-			if keyGlyph then keyGlyph.Position = UDim2.fromOffset(idleFaceCenter.X, idleFaceCenter.Y) end
 		end
 	end
 
@@ -283,8 +265,6 @@ local function show(prompt, inputType)
 			if who ~= player then return end
 			resetProgress()
 			holdKeycap.Visible = true
-			if idleKeycap then idleKeycap.Visible = false end
-			if keyGlyph then keyGlyph.Position = UDim2.fromOffset(holdFaceCenter.X, holdFaceCenter.Y) end
 			tween = TweenService:Create(progress, TweenInfo.new(prompt.HoldDuration, Enum.EasingStyle.Linear), {
 				Value = 1,
 			})

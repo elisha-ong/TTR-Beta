@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Tycoon = require(script.Tycoon)
@@ -19,7 +20,9 @@ local PLOTS_FOLDER = workspace.Plots
 local SpawnTag = "PlayerSpawn"
 
 local STARTING_CASH = 50
+local SHOP_TEST_CASH = 1_000_000
 local pendingSeeds = {}
+local shopTestPlayers = {}
 
 local shopTravel = Instance.new("RemoteEvent")
 shopTravel.Name = "ShopTravel"
@@ -100,7 +103,9 @@ function onPlayerAdded(player)
 		player:SetAttribute("Cash", 1000000)
 	end
 
-	local playerData = LoadPlayerTycoonData(player.UserId)
+	local isShopTest = RunService:IsStudio() and player.Name:lower() == "seydou_x"
+	if isShopTest then shopTestPlayers[player] = true end
+	local playerData = if isShopTest then { Cash = SHOP_TEST_CASH } else LoadPlayerTycoonData(player.UserId)
 	local savedSeeds = playerData and (playerData.Seeds or playerData.Inventory)
 	pendingSeeds[player] = if type(savedSeeds) == "table" then savedSeeds else {}
 
@@ -157,6 +162,14 @@ function onPlayerAdded(player)
 end
 
 function onPlayerRemoving(player)
+	local isShopTest = shopTestPlayers[player]
+	shopTestPlayers[player] = nil
+	if isShopTest then
+		pendingSeeds[player] = nil
+		removeTycoon(player)
+		return
+	end
+
 	local playerSaveData = Tycoon.GetSerializedData(player)
 	local seeds = pendingSeeds[player] or SeedTool.GetSeedInventory(player)
 	pendingSeeds[player] = nil
