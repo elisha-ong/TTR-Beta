@@ -1,9 +1,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local drawCozy = require(script.Parent:WaitForChild("CozyHudArt"))
+local setAudioVolume = require(script.Parent:WaitForChild("AudioMixer"))
+local shopLayout = require(script.Parent:WaitForChild("ShopHudLayout"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -104,7 +105,7 @@ for _, x in { 49, 183 } do
 end
 
 local signFill = Color3.fromRGB(235, 202, 159)
-local cash = woodenPanel(signs, 180, 60, signFill)
+local cash = woodenPanel(signs, 180, shopLayout.CashHeight, signFill)
 cash.Position = UDim2.fromOffset(32, 96)
 local cashCoin = box(cash, 16, 15, 30, 30)
 drawCozy(cashCoin, "coin", 30, 30)
@@ -180,7 +181,84 @@ bottom.Parent = gui
 local bar = woodenPanel(bottom, 553, 83, Color3.fromRGB(108, 60, 42))
 bar.AnchorPoint = Vector2.new(0.5, 1)
 bar.Position = UDim2.new(0.5, 0, 1, -14)
-local travel = cozySign(bottom, 174, 66, "travel")
+local travel = box(bottom, 0, 0, 174, 66)
+drawCozy(travel, "travel", nil, nil, 12)
+local audioButton = cozySign(bottom, 44, 44, "travel")
+audioButton.AnchorPoint = Vector2.new(0, 1)
+drawCozy(box(audioButton, 9, 9, 26, 26), "gear", 26, 26)
+local audioPanel = woodenPanel(bottom, 292, 180, signFill)
+audioPanel.Name = "AudioSettings"
+audioPanel.AnchorPoint = Vector2.new(0, 1)
+audioPanel.Visible = false
+local audioToggle = textLabel(audioButton, 0, 0, 44, 44, 16, "", true)
+audioToggle.Name = "AudioSettingsToggle"
+audioToggle.Activated:Connect(function()
+	audioPanel.Visible = not audioPanel.Visible
+end)
+local audioPanelScale = Instance.new("UIScale", audioPanel)
+textLabel(audioPanel, 20, 12, 252, 30, 20, "Audio", false, true)
+local audioClose = box(audioPanel, 250, 10, 28, 30)
+drawCozy(audioClose, "shopClose", 28, 30)
+textLabel(audioClose, 0, 0, 28, 30, 14, "", true).Activated:Connect(function()
+	audioPanel.Visible = false
+end)
+
+local function addVolumeSlider(category, caption, y)
+	local percent = 100
+	local rowLabel = textLabel(audioPanel, 22, y, 155, 21, 15, caption)
+	rowLabel.TextXAlignment = Enum.TextXAlignment.Left
+	local valueLabel = textLabel(audioPanel, 211, y, 59, 21, 15, "100%")
+	valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+	local track = box(audioPanel, 59, y + 29, 174, 10, wood)
+	local fill = box(track, 0, 0, 174, 10, Color3.fromRGB(115, 154, 63))
+	local knob = box(track, 174, -5, 12, 20, edge)
+	knob.AnchorPoint = Vector2.new(0.5, 0)
+	local dragArea = textLabel(audioPanel, 59, y + 20, 174, 28, 12, "", true)
+	dragArea.Selectable = false
+
+	local function update(value)
+		percent = math.clamp(math.round(value), 0, 100)
+		valueLabel.Text = percent .. "%"
+		fill.Size = UDim2.new(percent / 100, 0, 1, 0)
+		knob.Position = UDim2.new(percent / 100, 0, 0, -5)
+		setAudioVolume(category, percent / 100)
+	end
+
+	for _, direction in { -1, 1 } do
+		local step = cozySign(audioPanel, 29, 27, "travel")
+		step.Position = UDim2.fromOffset(if direction < 0 then 21 else 242, y + 21)
+		local button = textLabel(step, 0, 0, 29, 27, 18, if direction < 0 then "−" else "+", true)
+		button.Activated:Connect(function() update(percent + direction * 10) end)
+	end
+
+	local pointer
+	local function updateFromX(x)
+		update(100 * (x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X))
+	end
+	dragArea.InputBegan:Connect(function(input)
+		if pointer then return end
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			pointer = input
+			updateFromX(input.Position.X)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if pointer and (input == pointer or (pointer.UserInputType == Enum.UserInputType.MouseButton1
+			and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+			updateFromX(input.Position.X)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input == pointer then pointer = nil end
+	end)
+	audioPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not audioPanel.Visible then pointer = nil end
+	end)
+end
+
+addVolumeSlider("Music", "Music", 48)
+addVolumeSlider("Effects", "Sound effects", 109)
+
 local signsScale = Instance.new("UIScale", signs)
 local shopPanels = {}
 local function updateShopVisibility()
@@ -192,13 +270,15 @@ local function updateShopVisibility()
 			break
 		end
 	end
-	local compactShop = open and gui.AbsoluteSize.X < 1080
+	local compactShop = open and gui.AbsoluteSize.X < shopLayout.CompactWidth
 	bar.Visible = not open
 	clock.Visible = not open
 	connectors.Visible = not open
 	travel.Visible = not open
-	if compactShop and RunService:IsStudio() then
-		cash.Position = UDim2.fromOffset(64, 102 / signsScale.Scale)
+	audioButton.Visible = not open
+	if open then audioPanel.Visible = false end
+	if compactShop then
+		cash.Position = UDim2.fromOffset(64, (shopLayout.CompactCashTop - 12) / signsScale.Scale)
 	else
 		cash.Position = UDim2.fromOffset(32, 96)
 	end
@@ -237,20 +317,32 @@ travel.AnchorPoint = Vector2.new(1, 1)
 travel.Position = UDim2.new(1, -12, 1, -14)
 local travelButton = textLabel(travel, 10, 14, 154, 38, 16, "Teleport to Shop", false, true)
 travelButton.TextWrapped = false
+travelButton.Position = UDim2.fromOffset(8, 0)
+travelButton.Size = UDim2.new(1, -16, 1, 0)
 local travelHitArea = textLabel(travel, 0, 0, 174, 66, 14, "", true)
+travelHitArea.Size = UDim2.fromScale(1, 1)
+local function updateTravelLabel()
+	local character = player.Character
+	local destination = if character and character:GetAttribute("AtShop") then "Tycoon" else "Shop"
+	travelButton.Text = if gui.AbsoluteSize.X < 940 then destination else "Teleport to " .. destination
+end
 local remotes = ReplicatedStorage:WaitForChild("RemoteEvents")
 travelHitArea.Activated:Connect(function()
 	local remote = remotes:FindFirstChild("ShopTravel")
 	if remote and remote:IsA("RemoteEvent") then remote:FireServer() end
 end)
 
-local barScale, travelScale = Instance.new("UIScale", bar), Instance.new("UIScale", travel)
+local barScale = Instance.new("UIScale", bar)
 local function updateLayout()
 	local width = gui.AbsoluteSize.X
-	signsScale.Scale = math.clamp((width - 24) / 430, 0.6, 1)
+	signsScale.Scale = shopLayout.SignScale(width)
 	barScale.Scale = math.clamp((width - 26) / 553, 0.5, 1)
-	travelScale.Scale = if width < 940 then 0.8 else 1
+	travel.Size = if width < 940 then UDim2.fromOffset(82, 44) else UDim2.fromOffset(174, 66)
 	travel.Position = UDim2.new(1, -12, 1, if width < 940 then -110 else -14)
+	updateTravelLabel()
+	audioButton.Position = UDim2.new(0, 12, 1, if width < 940 then -110 else -14)
+	audioPanel.Position = UDim2.new(0, 12, 1, if width < 940 then -162 else -105)
+	audioPanelScale.Scale = math.clamp((width - 24) / 292, 0.65, 1)
 	updateShopVisibility()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateLayout)
@@ -384,13 +476,10 @@ local function bindCharacter(newCharacter)
 	for _, connection in connections do connection:Disconnect() end
 	table.clear(connections)
 	character = newCharacter
-	local function updateTravel()
-		travelButton.Text = if character:GetAttribute("AtShop") then "Teleport to Tycoon" else "Teleport to Shop"
-	end
-	table.insert(connections, character:GetAttributeChangedSignal("AtShop"):Connect(updateTravel))
+	table.insert(connections, character:GetAttributeChangedSignal("AtShop"):Connect(updateTravelLabel))
 	table.insert(connections, character.ChildAdded:Connect(queueRefresh))
 	table.insert(connections, character.ChildRemoved:Connect(queueRefresh))
-	updateTravel()
+	updateTravelLabel()
 	queueRefresh()
 end
 local backpackConnections = {}

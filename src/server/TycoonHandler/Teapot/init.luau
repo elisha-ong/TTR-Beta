@@ -7,6 +7,7 @@ local TeapotData = require(script.Parent.TeapotData)
 local TeapotEffects = require(script.TeapotEffects)
 local discoPalette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DiscoPalette"))
 local getUtahSize = require(ReplicatedStorage.Shared:WaitForChild("SmallTeapotSizing"))
+local extraLargeOrder = require(ReplicatedStorage.Shared.Enums).seedTypes.ExtraLarge.Order
 
 local Teapot = {}
 Teapot.__index = Teapot
@@ -163,6 +164,16 @@ local function getRandomizedAngle()
 	return CFrame.fromEulerAngles(0, angle, 0)
 end
 
+function Teapot:PositionOnField(heightOffset)
+	local field = self.FieldInstance
+	local position = field.Position + Vector3.new(0, 0.5 + heightOffset, 0)
+	if self.ExtraLargeRotation then
+		self.Instance.CFrame = CFrame.new(position) * self.ExtraLargeRotation
+	else
+		self.Instance:PivotTo(CFrame.new(position) * getRandomizedAngle())
+	end
+end
+
 local function createProximityPrompt(teapotInstance, teapotObject)
 	local anchor = Instance.new("Attachment")
 	anchor.Name = "HarvestPromptAnchor"
@@ -233,12 +244,7 @@ function Teapot.FromSerializedData(owner, savedData, fieldInstance)
 	end
 
 	-- Position the teapot at the field instance first
-	local teapotCFrame = CFrame.new(
-		self.FieldInstance.CFrame.X,
-		self.FieldInstance.CFrame.Y + 0.5,
-		self.FieldInstance.CFrame.Z
-	) * getRandomizedAngle()
-	self.Instance:PivotTo(teapotCFrame)
+	self:PositionOnField(0)
 	self.OriginalCFrame = self.Instance.CFrame
 
 	self:ApplySavedData(savedData)
@@ -263,12 +269,6 @@ end
 
 function Teapot:Init()
 	local teapot = ReplicatedStorage.Teapots:FindFirstChild(self.Name)
-	local teapotCFrame = CFrame.new(
-		self.FieldInstance.CFrame.X,
-		self.FieldInstance.CFrame.Y + 0.5,
-		self.FieldInstance.CFrame.Z
-	) * getRandomizedAngle()
-
 	self.Instance = teapot:Clone()
 	local templateSize = self.Instance.Size
 	local sizeLimit = TeapotData[self.Name].MaxSize
@@ -279,17 +279,28 @@ function Teapot:Init()
 	local utahSize = getUtahSize(templateSize, self.Name)
 	self.UsesUtahProportions = utahSize ~= nil
 	self.BaseSize = utahSize or templateSize
-	self.Instance.Size = self.BaseSize
 	local scaleLimit = sizeLimit / self.BaseSize
 	local maxScale = math.max(1, math.min(scaleLimit.X, scaleLimit.Y, scaleLimit.Z))
+	if self.Type.Order == extraLargeOrder then
+		local field = self.FieldInstance
+		local width = field.Size.X * 0.94
+		local depth = field.Size.Z * 0.94
+		local straight = math.min(width / self.BaseSize.X, depth / self.BaseSize.Z)
+		local sideways = math.min(width / self.BaseSize.Z, depth / self.BaseSize.X)
+		local angle = if sideways > straight then math.pi / 2 else 0
+		self.ExtraLargeRotation = field.CFrame.Rotation * CFrame.Angles(0, angle, 0)
+		maxScale = math.min(maxScale * 0.75, math.max(straight, sideways))
+	end
 	self.MaxSize = self.BaseSize * maxScale
+	if maxScale < 1 then self.BaseSize = self.MaxSize end
+	self.Instance.Size = self.BaseSize
 	local sourceGrowth = math.max(0, sizeLimit.Z - templateSize.Z)
 	local proportionalGrowth = self.MaxSize.Z - self.BaseSize.Z
 	self.GrowthDepthMultiplier = if proportionalGrowth > 0 then sourceGrowth / proportionalGrowth else 1
 	if self.Name == "Disco" then
 		self.Instance.Color = discoPalette.Colors[discoPalette.NextIndex(random)]
 	end
-	self.Instance:PivotTo(teapotCFrame + Vector3.new(0, (self.BaseSize.Y - templateSize.Y) / 2, 0))
+	self:PositionOnField((self.BaseSize.Y - templateSize.Y) / 2)
 	if self.Name == "StarPot" then
 		local star = self.Instance:FindFirstChild("Star")
 		if star and star:IsA("BasePart") then
@@ -451,14 +462,18 @@ function Teapot:ApplySavedData(data)
 	if data.CurrentSize then
 		local savedSize = data.CurrentSize
 		local depth = savedSize.Z
-		if not data.ProportionalSize or (self.UsesUtahProportions and not data.UtahProportions) then
-			local oldMaxDepth = if data.ProportionalSize then self.LegacyProportionalDepth else TeapotData[self.Name].MaxSize.Z
-			local oldGrowth = oldMaxDepth - self.LegacyBaseDepth
+		local extraLarge = self.ExtraLargeRotation ~= nil
+		if extraLarge or not data.ProportionalSize or (self.UsesUtahProportions and not data.UtahProportions) then
+			local oldMaxDepth = data.ExtraLargeMaxDepth
+				or (if data.ProportionalSize then self.LegacyProportionalDepth else TeapotData[self.Name].MaxSize.Z)
+			local oldBaseDepth = data.ExtraLargeBaseDepth or self.LegacyBaseDepth
+			local oldGrowth = oldMaxDepth - oldBaseDepth
 			if oldGrowth > 0 then
-				local progress = math.clamp((depth - self.LegacyBaseDepth) / oldGrowth, 0, 1)
+				local progress = math.clamp((depth - oldBaseDepth) / oldGrowth, 0, 1)
 				depth = self.BaseSize.Z + progress * (self.MaxSize.Z - self.BaseSize.Z)
 			end
 		end
+		if extraLarge then depth = math.clamp(depth, self.BaseSize.Z, self.MaxSize.Z) end
 		local sizeVector = self.BaseSize * (depth / self.BaseSize.Z)
 		heightCorrection = (sizeVector.Y - savedSize.Y) / 2
 		self.Instance.Size = sizeVector
@@ -489,6 +504,8 @@ function Teapot:GetSerializedData()
 		Name = self.Name,
 		ProportionalSize = true,
 		UtahProportions = self.UsesUtahProportions or nil,
+		ExtraLargeBaseDepth = if self.ExtraLargeRotation then self.BaseSize.Z else nil,
+		ExtraLargeMaxDepth = if self.ExtraLargeRotation then self.MaxSize.Z else nil,
 		CurrentSize = {
 			X = self.Instance.Size.X,
 			Y = self.Instance.Size.Y,

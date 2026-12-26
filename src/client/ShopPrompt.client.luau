@@ -12,6 +12,7 @@ local discoPalette = require(ReplicatedStorage.Shared:WaitForChild("DiscoPalette
 local getUtahSize = require(ReplicatedStorage.Shared:WaitForChild("SmallTeapotSizing"))
 local DiscoShimmer = require(script.Parent:WaitForChild("DiscoShimmer"))
 local drawCozy = require(script.Parent:WaitForChild("CozyHudArt"))
+local shopLayout = require(script.Parent:WaitForChild("ShopHudLayout"))
 local seedTypes = require(ReplicatedStorage.Shared.Enums).seedTypes
 local buySeeds = ReplicatedStorage:WaitForChild("RemoteEvents"):WaitForChild("BuySeeds")
 local teapots = ReplicatedStorage:WaitForChild("Teapots")
@@ -266,9 +267,28 @@ for index, entry in ipairs(order) do
 
 	local buttonPosition = UDim2.new(1, -90, 1, -33)
 	local buttonSize = UDim2.fromOffset(86, 28)
-	local buttonFace = buttonArt(face, "shopActive", buttonPosition, buttonSize, 86, 28)
-	local disabledFace = buttonArt(face, "shopTab", buttonPosition, buttonSize, 86, 28)
+	local buttonFace = buttonArt(face, "shopActive", buttonPosition, buttonSize)
+	local disabledFace = buttonArt(face, "shopTab", buttonPosition, buttonSize)
 	local buy = text(face, "TextButton", "", 13, buttonPosition, buttonSize)
+	buy.TextTruncate = Enum.TextTruncate.AtEnd
+
+	local function fitPurchaseRow()
+		local spaceAfterPrice = face.AbsoluteSize.X - 147
+		local stacked = spaceAfterPrice < 58
+		local width = if stacked then 68 else math.min(86, spaceAfterPrice)
+		local height = if stacked then 21 else 28
+		local position = UDim2.new(1, -width - 4, 1, -height - 5)
+		local size = UDim2.fromOffset(width, height)
+		coin.Position = UDim2.fromOffset(79, if stacked then 50 else 60)
+		price.Position = UDim2.fromOffset(100, if stacked then 48 else 58)
+		price.Size = UDim2.fromOffset(43, if stacked then 19 else 22)
+		for _, button in { buttonFace, disabledFace, buy } do
+			button.Position = position
+			button.Size = size
+		end
+	end
+	face:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPurchaseRow)
+	fitPurchaseRow()
 
 	local state = {
 		root = card, buy = buy, buttonFace = buttonFace, disabledFace = disabledFace, lock = lock,
@@ -365,8 +385,9 @@ for index, size in ipairs({ "All", "Small", "Medium", "Large", "ExtraLarge" }) d
 end
 
 local function updateLayout()
-	local compact = screen.AbsoluteSize.X < 1080
-	local top = if not compact then 12 elseif RunService:IsStudio() then 180 else 148
+	local width = screen.AbsoluteSize.X
+	local compact = width < shopLayout.CompactWidth
+	local top = shopLayout.ShopTop(width)
 	local bottom = if compact then 16 else 8
 	panel.Position = UDim2.new(0.5, 0, 0, top)
 	panel.Size = UDim2.new(1, -24, 1, -(top + bottom))
