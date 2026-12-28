@@ -23,10 +23,11 @@ local lastCalendarDay
 local studioClockMinutes
 
 if RunService:IsStudio() then
+    local clockUsers = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StudioClockUsers"))
     local clockControl = Instance.new("RemoteEvent")
     clockControl.Name = "StudioClockControl"
     clockControl.OnServerEvent:Connect(function(player, minutes)
-        if player.Name:lower() ~= "seydou_x" then return end
+        if not clockUsers[player.Name:lower()] then return end
         if minutes == false then
             studioClockMinutes = nil
         elseif type(minutes) == "number" and minutes >= 0 and minutes < MINUTES_PER_DAY then

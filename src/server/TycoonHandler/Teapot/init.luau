@@ -7,7 +7,8 @@ local TeapotData = require(script.Parent.TeapotData)
 local TeapotEffects = require(script.TeapotEffects)
 local discoPalette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DiscoPalette"))
 local getUtahSize = require(ReplicatedStorage.Shared:WaitForChild("SmallTeapotSizing"))
-local extraLargeOrder = require(ReplicatedStorage.Shared.Enums).seedTypes.ExtraLarge.Order
+local seedTypes = require(ReplicatedStorage.Shared.Enums).seedTypes
+local extraLargeOrder = seedTypes.ExtraLarge.Order
 local variantColors = {}
 for _, variant in require(ReplicatedStorage.Shared.OriginalVariants) do
 	variantColors[variant.Id] = variant.Color
@@ -118,6 +119,33 @@ local MutationTypes = {
 	},
 }
 
+local function addVariantSparkles(teapot)
+	local color = teapot.Name == "Original" and variantColors[teapot.MutationType]
+	if not color then return end
+
+	local sparkles = Instance.new("ParticleEmitter")
+	sparkles.Name = "VariantSparkles"
+	sparkles.Texture = "rbxasset://textures/sparkle.png"
+	sparkles.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.55), Color3.new(1, 1, 1))
+	sparkles.Shape = Enum.ParticleEmitterShape.Sphere
+	sparkles.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	sparkles.Rate = 3
+	sparkles.Lifetime = NumberRange.new(0.65, 1)
+	sparkles.Speed = NumberRange.new(0.2, 0.5)
+	sparkles.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.10),
+		NumberSequenceKeypoint.new(0.28, 0.28),
+		NumberSequenceKeypoint.new(1, 0.08),
+	})
+	sparkles.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.24, 0.15),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	sparkles.LightEmission = 0.65
+	sparkles.Parent = teapot.Instance
+end
+
 local function applyRandomMutation(self)
 	if random:NextNumber() > MUTATION_CHANCE then
 		self.IsMutated = false
@@ -161,6 +189,7 @@ local function applyRandomMutation(self)
 	if mutation.ApplyVisual then
 		mutation.ApplyVisual(self)
 	end
+	addVariantSparkles(self)
 end
 
 local function getRandomizedAngle()
@@ -185,6 +214,7 @@ local function createProximityPrompt(teapotInstance, teapotObject)
 
 	local proximityPrompt = Instance.new("ProximityPrompt")
 	proximityPrompt.ActionText = "Harvest"
+	proximityPrompt.Enabled = false
 	proximityPrompt.HoldDuration = 1.5
 	proximityPrompt.RequiresLineOfSight = false
 	proximityPrompt.Parent = anchor
@@ -244,6 +274,7 @@ function Teapot.FromSerializedData(owner, savedData, fieldInstance)
 			if mutation.ApplyVisual then
 				mutation.ApplyVisual(self)
 			end
+			addVariantSparkles(self)
 		end
 	end
 
@@ -252,6 +283,7 @@ function Teapot.FromSerializedData(owner, savedData, fieldInstance)
 	self.OriginalCFrame = self.Instance.CFrame
 
 	self:ApplySavedData(savedData)
+	if self.Type.Order >= seedTypes.Large.Order then TeapotEffects.SoftenParticles(self.Instance) end
 
 	return self
 end
@@ -268,6 +300,7 @@ function Teapot.new(owner, name, fieldInstance)
 	self.Instance = nil
 	self:Init()
 	applyRandomMutation(self)
+	if self.Type.Order >= seedTypes.Large.Order then TeapotEffects.SoftenParticles(self.Instance) end
 	return self
 end
 
@@ -327,6 +360,9 @@ function Teapot:Init()
 	currentValue.Name = "CurrentValue"
 	currentValue.Value = 0
 	currentValue.Parent = self.Instance
+	currentValue.Changed:Connect(function(value)
+		self.CurrentValue = value
+	end)
 
 	-- Add proximity prompt for harvesting
 	local prompt, updatePromptReach = createProximityPrompt(self.Instance, self)
@@ -345,13 +381,25 @@ function Teapot:Init()
 	self:ConnectPromptEvents()
 end
 
+local function hasReachedMaxSize(size, maxSize)
+	local tolerance = 0.001
+	return size.X >= maxSize.X - tolerance and size.Y >= maxSize.Y - tolerance and size.Z >= maxSize.Z - tolerance
+end
+
+function Teapot:MarkMature()
+	self.IsMature = true
+	self.Instance:SetAttribute("HarvestReadyAt", nil)
+	self.Instance:SetAttribute("Growing", false)
+	self.ProximityPrompt.Enabled = true
+end
+
 function Teapot:CreateGrowTween()
 	-- Clamp the target size so it never exceeds MaxSize
 	local currentSize = self.Instance.Size
 	local maxSize = self.MaxSize
 
 	-- If already at or above max size, do not grow further
-	if currentSize.X >= maxSize.X and currentSize.Y >= maxSize.Y and currentSize.Z >= maxSize.Z then
+	if hasReachedMaxSize(currentSize, maxSize) then
 		self.GrowTween = nil
 		self.GrowValueTween = nil
 		return
@@ -378,29 +426,44 @@ function Teapot:CreateGrowTween()
 	else
 		self.GrowValueTween = nil
 	end
+	return tweenInfo.Time
 end
 
 function Teapot:Grow()
-	self:CreateGrowTween()
-
-	if self.GrowTween then
-		self.GrowTween:Play()
-	end
-	if self.GrowValueTween then
-		self.GrowValueTween:Play()
-	end
-
+	if self.IsMature or self.Instance:GetAttribute("Growing") then return end
+	local duration = self:CreateGrowTween()
 	local currentValue = self.Instance:FindFirstChild("CurrentValue")
-	if currentValue then
-		currentValue.Changed:Connect(function(newValue)
-			self.CurrentValue = newValue
-		end)
+	local growTween = self.GrowTween
+
+	local function finishGrowth()
+		self.CurrentValue = self.MaxValue
+		if currentValue then currentValue.Value = self.MaxValue end
+		self:MarkMature()
 	end
+
+	if not growTween then
+		finishGrowth()
+		return
+	end
+	self.Instance:SetAttribute("Growing", true)
+	self.Instance:SetAttribute("HarvestReadyAt", workspace:GetServerTimeNow() + duration)
+	growTween.Completed:Once(function(state)
+		if state == Enum.PlaybackState.Completed and self.GrowTween == growTween and self.Instance.Parent then
+			finishGrowth()
+		end
+	end)
+	growTween:Play()
+	if self.GrowValueTween then self.GrowValueTween:Play() end
 end
 
 function Teapot:PauseGrowTween()
 	if self.GrowTween and self.GrowTween.PlaybackState == Enum.PlaybackState.Playing then
 		self.GrowTween:Pause()
+		local readyAt = self.Instance:GetAttribute("HarvestReadyAt")
+		if readyAt then
+			self.PausedGrowthRemaining = math.max(0, readyAt - workspace:GetServerTimeNow())
+			self.Instance:SetAttribute("HarvestReadyAt", nil)
+		end
 	end
 
 	if self.GrowValueTween and self.GrowValueTween.PlaybackState == Enum.PlaybackState.Playing then
@@ -410,6 +473,10 @@ end
 
 function Teapot:ResumeGrowTween()
 	if self.GrowTween and self.GrowTween.PlaybackState == Enum.PlaybackState.Paused then
+		if self.PausedGrowthRemaining then
+			self.Instance:SetAttribute("HarvestReadyAt", workspace:GetServerTimeNow() + self.PausedGrowthRemaining)
+			self.PausedGrowthRemaining = nil
+		end
 		self.GrowTween:Play()
 	end
 
@@ -439,7 +506,7 @@ function Teapot:ConnectPromptEvents()
 		ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, player)
 			if prompt == self.ProximityPrompt and isOwner(player) then
 				self:PauseGrowTween()
-				TeapotEffects.AttachParticles(self.Instance)
+				TeapotEffects.AttachParticles(self.Instance, self.Type.Order >= seedTypes.Large.Order)
 				TeapotEffects.PlayEffect(self.Instance)
 				TeapotEffects.StartShaking(self.Instance)
 			end
@@ -499,6 +566,9 @@ function Teapot:ApplySavedData(data)
 	if currentValue and data.CurrentValue then
 		currentValue.Value = data.CurrentValue
 		self.CurrentValue = data.CurrentValue
+	end
+	if self.CurrentValue >= self.MaxValue and hasReachedMaxSize(self.Instance.Size, self.MaxSize) then
+		self:MarkMature()
 	end
 end
 

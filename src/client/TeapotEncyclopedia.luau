@@ -203,15 +203,16 @@ return function(gui, bottom, box, textLabel, cozySign)
 	detailPreview.Parent = details
 	bindHover(detailPreview, detailPreview)
 	local variantsPanel = box(details, 0, 0, 239, 140)
-	local variantCounter = textLabel(variantsPanel, 0, 0, 239, 24, 17, "", false, true)
+	local variantCounter = textLabel(variantsPanel, 0, 0, 239, 25, 19, "", false, true)
 	local swatches = {}
 	for index, variant in originalVariants do
 		local x = 9 + ((index - 1) % 3) * 76
 		local y = 30 + math.floor((index - 1) / 3) * 51
-		local swatch = box(variantsPanel, x + 17, y, 30, 27, ink)
-		local chip = box(swatch, 2, 2, 26, 23, pageEdge)
-		local button = textLabel(swatch, 0, 0, 30, 27, 16, "?", true)
-		local caption = textLabel(variantsPanel, x - 3, y + 28, 70, 16, 11, "")
+		local swatch = box(variantsPanel, x + 17, y, 30, 32)
+		drawCozy(swatch, "variantSlot", 30, 32)
+		local chip = box(swatch, 6, 6, 18, 18, pageEdge)
+		local button = textLabel(swatch, 0, 0, 30, 32, 16, "?", true)
+		local caption = textLabel(variantsPanel, x - 3, y + 33, 70, 16, 11, "")
 		swatches[index] = { chip = chip, button = button, caption = caption }
 		button.Activated:Connect(function()
 			if player:GetAttribute("DiscoveredOriginalVariant_" .. variant.Id) then
@@ -226,7 +227,8 @@ return function(gui, bottom, box, textLabel, cozySign)
 			local discovered = player:GetAttribute("DiscoveredOriginalVariant_" .. variant.Id) == true
 			if discovered then discoveredCount += 1 end
 			local swatch = swatches[index]
-			swatch.chip.BackgroundColor3 = if discovered then variant.Color else pageEdge
+			swatch.chip.BackgroundColor3 = variant.Color
+			swatch.chip.Visible = discovered
 			swatch.button.Text = if discovered then "" else "?"
 			swatch.button.Selectable = discovered
 			swatch.caption.Text = if discovered then variant.Label else "Undiscovered"
@@ -236,7 +238,7 @@ return function(gui, bottom, box, textLabel, cozySign)
 	local function layoutDetails(folded)
 		detailPreview.Position = UDim2.fromOffset(25, 90)
 		detailPreview.Size = UDim2.fromOffset(224, if folded then 89 else 185)
-		variantsPanel.Position = if folded then UDim2.fromOffset(19, 182) else UDim2.fromOffset(293, 100)
+		variantsPanel.Position = if folded then UDim2.fromOffset(19, 182) else UDim2.fromOffset(293, 61)
 	end
 	layoutDetails(false)
 	local firstPage = 1

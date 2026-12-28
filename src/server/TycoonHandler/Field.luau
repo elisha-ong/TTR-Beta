@@ -44,7 +44,6 @@ function Field.FromSerializedData(owner, instance, savedData)
 		-- Recreate the teapot (assuming Teapot has a similar FromSerializedData method)
 		local teapot = Teapot.FromSerializedData(owner, savedData.Teapot, instance)
 		table.insert(self.Teapot, teapot)
-		discoverTeapot(owner, teapot)
 
 		if self.IsWatered then
 			teapot:Grow() -- optional, if you want to grow it immediately
@@ -75,7 +74,6 @@ function Field:ApplySavedData(data)
 		-- Create teapot from saved data
 		local teapot = Teapot.FromSerializedData(self.Owner, data.Teapot, self.Instance)
 		table.insert(self.Teapot, teapot)
-		discoverTeapot(self.Owner, teapot)
 
 		-- If the field was watered, grow the teapot
 		if self.IsWatered then
@@ -163,7 +161,6 @@ function Field:Plant(seedName)
 
 	if teapot then
 		table.insert(self.Teapot, teapot)
-		discoverTeapot(self.Owner, teapot)
 
 		--This should be in the getattributechanged func
 		if self.Instance:GetAttribute("Watered") then
@@ -186,22 +183,25 @@ function Field:Water()
 end
 
 function Field:Harvest()
+	local teapot = self.Teapot[1]
+	if not teapot or not teapot.IsMature or not teapot.Instance or teapot.Instance.Parent ~= self.Instance then return end
 	self:PlaySound("Harvest")
 
 	--TODO: Module that handles player attribute updates
 	local playerCash = self.Owner:GetAttribute("Cash")
-	self.Owner:SetAttribute("Cash", playerCash + self.Teapot[1].CurrentValue)
+	self.Owner:SetAttribute("Cash", playerCash + teapot.CurrentValue)
+	discoverTeapot(self.Owner, teapot)
 
 	self.IsTaken = false
 
 	--Deletes Teapot Instance and Clears Teapot Table--
-	local teapotInstance = self.Teapot[1].Instance
+	local teapotInstance = teapot.Instance
 
 	CollectionService:RemoveTag(teapotInstance, "Teapot")
 
 	teapotInstance:Destroy()
 
-	self.Teapot[1]:CleanUp()
+	teapot:CleanUp()
 
 	self.Teapot = {}
 	self.Instance:SetAttribute("Watered", false)

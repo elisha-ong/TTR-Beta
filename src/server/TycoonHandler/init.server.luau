@@ -124,7 +124,6 @@ function onPlayerAdded(player)
 		for _, variant in originalVariants do
 			if table.find(savedVariants, variant.Id) then
 				player:SetAttribute("DiscoveredOriginalVariant_" .. variant.Id, true)
-				player:SetAttribute("DiscoveredTeapot_Original", true)
 			end
 		end
 	end

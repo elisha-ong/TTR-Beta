@@ -6,7 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
-if player.Name:lower() ~= "seydou_x" then return end
+local clockUsers = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StudioClockUsers"))
+if not clockUsers[player.Name:lower()] then return end
 
 local remote = ReplicatedStorage:WaitForChild("StudioClockControl")
 local screen = Instance.new("ScreenGui")
