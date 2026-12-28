@@ -4,7 +4,7 @@ local teapotData = {
 	["Original"]  = {Cost = 10,   Type = "Small"},
 	["Amethyst"]  = {Cost = 120, Type = "Medium"},
 	["Disco"]     = {Cost = 150, Type = "Medium"},
-	["Golden"]    = {Cost = 200, Type = "Medium"},
+	["Golden"]    = {Cost = 100, Type = "Medium"},
 	["Diamond"]   = {Cost = 500, Type = "Large"},
 	["Emerald"]   = {Cost = 600, Type = "Large"},
 	["Heavenly"]  = {Cost = 750, Type = "Large"},

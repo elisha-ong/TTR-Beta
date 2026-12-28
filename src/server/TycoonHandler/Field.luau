@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Teapot = require(script.Parent.Teapot)
 local TeapotData = require(script.Parent.TeapotData)
 local Enums = require(ReplicatedStorage.Shared.Enums)
+local originalVariants = require(ReplicatedStorage.Shared.OriginalVariants)
 
 local PlaySoundEvent = ReplicatedStorage.RemoteEvents.PlaySound
 
@@ -14,6 +15,17 @@ local WET_COLOR = Color3.fromRGB(62, 53, 47)
 
 local Field = {}
 Field.__index = Field
+
+local function discoverTeapot(player, teapot)
+	player:SetAttribute("DiscoveredTeapot_" .. teapot.Name, true)
+	if teapot.Name ~= "Original" then return end
+	for _, variant in originalVariants do
+		if variant.Id == teapot.MutationType then
+			player:SetAttribute("DiscoveredOriginalVariant_" .. variant.Id, true)
+			return
+		end
+	end
+end
 
 function Field.FromSerializedData(owner, instance, savedData)
 	local self = setmetatable({}, Field)
@@ -32,6 +44,7 @@ function Field.FromSerializedData(owner, instance, savedData)
 		-- Recreate the teapot (assuming Teapot has a similar FromSerializedData method)
 		local teapot = Teapot.FromSerializedData(owner, savedData.Teapot, instance)
 		table.insert(self.Teapot, teapot)
+		discoverTeapot(owner, teapot)
 
 		if self.IsWatered then
 			teapot:Grow() -- optional, if you want to grow it immediately
@@ -62,6 +75,7 @@ function Field:ApplySavedData(data)
 		-- Create teapot from saved data
 		local teapot = Teapot.FromSerializedData(self.Owner, data.Teapot, self.Instance)
 		table.insert(self.Teapot, teapot)
+		discoverTeapot(self.Owner, teapot)
 
 		-- If the field was watered, grow the teapot
 		if self.IsWatered then
@@ -149,6 +163,7 @@ function Field:Plant(seedName)
 
 	if teapot then
 		table.insert(self.Teapot, teapot)
+		discoverTeapot(self.Owner, teapot)
 
 		--This should be in the getattributechanged func
 		if self.Instance:GetAttribute("Watered") then

@@ -2,6 +2,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Button = require(script.Parent.Button)
+local Expansion = require(script.Parent.Expansion)
 local Plot = require(script.Parent.Plot)
 local fieldTypes = require(ReplicatedStorage.Shared.Enums).fieldTypes
 
@@ -18,6 +19,7 @@ local TemplatePlot = game.Workspace.TemplatePlot --replace
 local templateItemsFolder = TemplatePlot.Items
 local templatePlotsFolder = TemplatePlot.Plots
 local templateButtonsFolder = TemplatePlot.Buttons
+local houseSite = Expansion.FindHouseSite(TemplatePlot)
 
 --Contains non-serialized data (plot, field, and teapot instances)
 Tycoon.PlayerTycoons = {}
@@ -33,6 +35,10 @@ end
 
 function Tycoon:UpdateMaxPlotOrder()
 	self.Owner:SetAttribute("MaxPlotOrder", self:GetMaxPlotOrder())
+end
+
+function Tycoon:RefreshPurchaseLocks()
+	for _, button in self.Buttons do button:RefreshLock() end
 end
 
 function Tycoon:ApplySavedData(data)
@@ -72,6 +78,7 @@ function Tycoon:ApplySavedData(data)
 
 		if table.find(self.Unlocked, item) then
 			button:Destroy()
+			continue
 		end
 
 		if upgradeable then
@@ -81,6 +88,7 @@ function Tycoon:ApplySavedData(data)
 			end
 		end
 	end
+	self:RefreshPurchaseLocks()
 end
 
 function Tycoon:CreateInitialPlot()
@@ -126,18 +134,53 @@ function Tycoon:Init()
 
 	--Buttons from the template tycoon are cloned and transferred onto the player's tycoon--
 	local tycoonButtons = templateButtonsFolder:Clone()
+	local starterButton
+	local mainPathButton, woodenPathsButton, frontLampButton
+	local hasHouseButton = false
 	for _, button in tycoonButtons:GetChildren() do
-		local item = button.Head:GetAttribute("ItemUnlock")
-		if table.find(self.Unlocked, item) then
+		local head = button:FindFirstChild("Head")
+		if not head or not head:IsA("BasePart") or type(head:GetAttribute("ItemCost")) ~= "number" then continue end
+		local location = head:GetAttribute("Location")
+		local item = head:GetAttribute("ItemUnlock")
+		if location == "PlotB" then starterButton = button end
+		if item == "House" then hasHouseButton = true end
+		if item == "PathA" then mainPathButton = button end
+		if item == "PathB" then woodenPathsButton = button end
+		if item == "LampA" then frontLampButton = button end
+	end
+	if mainPathButton then
+		local head = mainPathButton.Head
+		local spacing = head.Size.X + 4
+		if not frontLampButton and templateItemsFolder:FindFirstChild("LampA") then
+			Expansion.MakeButton(mainPathButton, "Lamps", head.CFrame * CFrame.new(spacing, 0, 0), 500, "LampA").Parent = tycoonButtons
+		end
+		if woodenPathsButton then
+			local relativePivot = woodenPathsButton.Head.CFrame:ToObjectSpace(woodenPathsButton:GetPivot())
+			woodenPathsButton:PivotTo(head.CFrame * CFrame.new(-spacing, 0, 0) * relativePivot)
+		end
+	end
+	if starterButton and houseSite and not hasHouseButton then
+		local pose = houseSite * CFrame.new(0, starterButton.Head.Size.Y / 2, -6)
+		Expansion.MakeButton(starterButton, "House", pose, 5000, "House").Parent = tycoonButtons
+	end
+	for _, button in tycoonButtons:GetChildren() do
+		local head = button:FindFirstChild("Head")
+		if not head or not head:IsA("BasePart") then continue end
+		local item, cost = head:GetAttribute("ItemUnlock"), head:GetAttribute("ItemCost")
+		if button.Name:match("^More Land") or (item == "Plot_Small" and head:GetAttribute("Location") == "PlotI") then
+			continue
+		end
+		if type(item) ~= "string" or type(cost) ~= "number" or cost < 0 then
 			continue
 		end
 
 		self:CloneModel(button)
-		button.Parent = buttonsFolder
+		button.Parent = nil
 
 		local b = Button.new(self, button)
 		table.insert(self.Buttons, b)
 	end
+	tycoonButtons:Destroy()
 
 	--Owner Sign
 	local ownerSign = TemplatePlot:WaitForChild("Sign")
@@ -168,7 +211,13 @@ function Tycoon:ClonePart(part)
 end
 
 function Tycoon:CloneItem(item)
-	local itemClone = templateItemsFolder:FindFirstChild(item):Clone()
+	local template = templateItemsFolder:FindFirstChild(item)
+	local itemClone = if template then template:Clone()
+		elseif item == "House" and houseSite then Expansion.MakeHouse(houseSite) else nil
+	if not itemClone then
+		warn("Missing tycoon item template: " .. item)
+		return false
+	end
 
 	if itemClone:IsA("Model") then
 		self:CloneModel(itemClone)
@@ -177,6 +226,7 @@ function Tycoon:CloneItem(item)
 	end
 
 	itemClone.Parent = self.Instance.Items
+	return true
 end
 
 function Tycoon.GetSerializedData(player)
@@ -210,6 +260,7 @@ end
 function Tycoon:CleanUp()
 	self.Instance:SetAttribute("Taken", false)
 	self.Instance:SetAttribute("Owner", nil)
+	for _, button in self.Buttons do button:Destroy() end
 	self.Instance.Buttons:Destroy()
 	self.Instance.Items:Destroy()
 

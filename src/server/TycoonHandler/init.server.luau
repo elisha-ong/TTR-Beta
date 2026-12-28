@@ -12,6 +12,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Tycoon = require(script.Tycoon)
 local SeedTool = require(ReplicatedStorage.Shared.Tool)
 local seedCatalog = require(script.Parent.ShopHandler.seedData)
+local originalVariants = require(ReplicatedStorage.Shared.OriginalVariants)
 
 local TycoonDataStore = DataStoreService:GetDataStore("TycoonData")
 
@@ -109,6 +110,25 @@ function onPlayerAdded(player)
 	local savedCash = playerData and playerData.Cash
 	player:SetAttribute("Cash", if type(savedCash) == "number" then savedCash else STARTING_CASH)
 
+	local discoveries = playerData and playerData.DiscoveredTeapots
+	if type(discoveries) == "table" then
+		for _, name in discoveries do
+			if type(name) == "string" and seedCatalog[name] then
+				player:SetAttribute("DiscoveredTeapot_" .. name, true)
+			end
+		end
+	end
+
+	local savedVariants = playerData and playerData.DiscoveredOriginalVariants
+	if type(savedVariants) == "table" then
+		for _, variant in originalVariants do
+			if table.find(savedVariants, variant.Id) then
+				player:SetAttribute("DiscoveredOriginalVariant_" .. variant.Id, true)
+				player:SetAttribute("DiscoveredTeapot_Original", true)
+			end
+		end
+	end
+
 	createTycoon(player, playerData)
 
 	player.CharacterAdded:Connect(function(char)
@@ -168,6 +188,18 @@ function onPlayerRemoving(player)
 	pendingSeeds[player] = nil
 	if playerSaveData then
 		playerSaveData.Seeds = seeds
+		local discoveries = {}
+		for name in seedCatalog do
+			if player:GetAttribute("DiscoveredTeapot_" .. name) then table.insert(discoveries, name) end
+		end
+		playerSaveData.DiscoveredTeapots = discoveries
+		local variants = {}
+		for _, variant in originalVariants do
+			if player:GetAttribute("DiscoveredOriginalVariant_" .. variant.Id) then
+				table.insert(variants, variant.Id)
+			end
+		end
+		playerSaveData.DiscoveredOriginalVariants = variants
 		--Save data
 		local success, err = pcall(function()
 			print(playerSaveData)

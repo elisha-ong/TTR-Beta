@@ -8,6 +8,10 @@ local TeapotEffects = require(script.TeapotEffects)
 local discoPalette = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DiscoPalette"))
 local getUtahSize = require(ReplicatedStorage.Shared:WaitForChild("SmallTeapotSizing"))
 local extraLargeOrder = require(ReplicatedStorage.Shared.Enums).seedTypes.ExtraLarge.Order
+local variantColors = {}
+for _, variant in require(ReplicatedStorage.Shared.OriginalVariants) do
+	variantColors[variant.Id] = variant.Color
+end
 
 local Teapot = {}
 Teapot.__index = Teapot
@@ -31,7 +35,7 @@ local MutationTypes = {
 			return random:NextNumber(1.3, 1.7)
 		end,
 		ApplyVisual = function(teapot)
-			local color = Color3.fromRGB(255, 215, 0) -- gold
+			local color = variantColors.Golden
 			local basePart = teapot.Instance:IsA("BasePart") and teapot.Instance
 				or teapot.Instance:FindFirstChildWhichIsA("BasePart")
 			if basePart then
@@ -56,7 +60,7 @@ local MutationTypes = {
 			local basePart = teapot.Instance:IsA("BasePart") and teapot.Instance
 				or teapot.Instance:FindFirstChildWhichIsA("BasePart")
 			if basePart then
-				basePart.Color = Color3.fromRGB(150, 255, 150)
+				basePart.Color = variantColors.Giant
 			end
 		end,
 	},
@@ -68,7 +72,7 @@ local MutationTypes = {
 			local basePart = teapot.Instance:IsA("BasePart") and teapot.Instance
 				or teapot.Instance:FindFirstChildWhichIsA("BasePart")
 			if basePart then
-				basePart.Color = Color3.fromRGB(100, 200, 255)
+				basePart.Color = variantColors.FastGrower
 			end
 		end,
 	},
@@ -80,7 +84,7 @@ local MutationTypes = {
 			local basePart = teapot.Instance:IsA("BasePart") and teapot.Instance
 				or teapot.Instance:FindFirstChildWhichIsA("BasePart")
 			if basePart then
-				basePart.Color = Color3.fromRGB(255, 100, 100)
+				basePart.Color = variantColors.DoubleValue
 			end
 		end,
 	},
@@ -95,7 +99,7 @@ local MutationTypes = {
 			local basePart = teapot.Instance:IsA("BasePart") and teapot.Instance
 				or teapot.Instance:FindFirstChildWhichIsA("BasePart")
 			if basePart then
-				basePart.Color = Color3.fromRGB(200, 200, 255)
+				basePart.Color = variantColors.Miniature
 			end
 		end,
 	},

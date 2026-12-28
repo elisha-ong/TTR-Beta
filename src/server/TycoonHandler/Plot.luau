@@ -67,8 +67,9 @@ end
 function Plot:Upgrade(newPlotName)
     -- Safety check: Ensure no teapots exist before upgrading
     for _, field in pairs(self.Fields) do
-        if field.IsTaken == true then
-            return false
+        local teapot = field:GetTeapotInstance()
+        if teapot and teapot.Parent == field.Instance then
+            return false, "Harvest the teapots on this plot first"
         end
     end
 
@@ -76,8 +77,15 @@ function Plot:Upgrade(newPlotName)
     local placeHolder = self.Tycoon.Plots:FindFirstChild(self.Location)
     if not placeHolder then
         warn("Placeholder not found at location: " .. self.Location)
-        return
+        return false, "Plot location unavailable"
     end
+
+    local newPlotModel = ReplicatedStorage.Assets:FindFirstChild(newPlotName)
+    if not newPlotModel then
+        warn("New plot model not found: " .. newPlotName)
+        return false, "Upgrade unavailable"
+    end
+    local newClone = newPlotModel:Clone()
 
     -- Clean up old plot instance and fields
     if self.PlotInstance then
@@ -86,15 +94,7 @@ function Plot:Upgrade(newPlotName)
     end
     self.Fields = {}
 
-    -- Load new plot model
-    local newPlotModel = ReplicatedStorage.Assets:FindFirstChild(newPlotName)
-    if not newPlotModel then
-        warn("New plot model not found: " .. newPlotName)
-        return
-    end
-
-    -- Clone and place new plot
-    local newClone = newPlotModel:Clone()
+    -- Place the replacement plot.
     self.PlotInstance = newClone
     self.PlotInstance.Parent = placeHolder
     self.PlotInstance:PivotTo(placeHolder.CFrame)

@@ -5,6 +5,7 @@ local UserInputService = game:GetService("UserInputService")
 local drawCozy = require(script.Parent:WaitForChild("CozyHudArt"))
 local setAudioVolume = require(script.Parent:WaitForChild("AudioMixer"))
 local shopLayout = require(script.Parent:WaitForChild("ShopHudLayout"))
+local mountEncyclopedia = require(script.Parent:WaitForChild("TeapotEncyclopedia"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -105,7 +106,9 @@ for _, x in { 49, 183 } do
 end
 
 local signFill = Color3.fromRGB(235, 202, 159)
-local cash = woodenPanel(signs, 180, shopLayout.CashHeight, signFill)
+local cashWidth = 180
+local cash = woodenPanel(signs, cashWidth, shopLayout.CashHeight, signFill)
+local cashScale = Instance.new("UIScale", cash)
 cash.Position = UDim2.fromOffset(32, 96)
 local cashCoin = box(cash, 16, 15, 30, 30)
 drawCozy(cashCoin, "coin", 30, 30)
@@ -259,30 +262,54 @@ end
 addVolumeSlider("Music", "Music", 48)
 addVolumeSlider("Effects", "Sound effects", 109)
 
+local bookButton, encyclopedia = mountEncyclopedia(gui, bottom, box, textLabel, cozySign)
+audioPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+	if audioPanel.Visible then encyclopedia.Visible = false end
+end)
+encyclopedia:GetPropertyChangedSignal("Visible"):Connect(function()
+	if encyclopedia.Visible then audioPanel.Visible = false end
+end)
+
 local signsScale = Instance.new("UIScale", signs)
 local shopPanels = {}
 local function updateShopVisibility()
-	local open = false
+	local openPanel
 	for panel in shopPanels do
 		local screen = panel.Parent
 		if screen and screen.Parent == playerGui and screen.Enabled and panel.Visible then
-			open = true
+			openPanel = panel
 			break
 		end
 	end
+	local open = openPanel ~= nil
 	local compactShop = open and gui.AbsoluteSize.X < shopLayout.CompactWidth
-	bar.Visible = not open
+	bar.Visible = not open and not encyclopedia.Visible
 	clock.Visible = not open
 	connectors.Visible = not open
 	travel.Visible = not open
 	audioButton.Visible = not open
-	if open then audioPanel.Visible = false end
+	bookButton.Visible = not open
+	if open then
+		audioPanel.Visible = false
+		encyclopedia.Visible = false
+	end
+	cashScale.Scale = 1
 	if compactShop then
 		cash.Position = UDim2.fromOffset(64, (shopLayout.CompactCashTop - 12) / signsScale.Scale)
+	elseif openPanel and openPanel.AbsoluteSize.X > 0 then
+		local shopRight = openPanel.AbsolutePosition.X + openPanel.AbsoluteSize.X
+		local available = signs.AbsolutePosition.X + signs.AbsoluteSize.X - shopRight
+		local gap = math.clamp(available - cashWidth, 12, 32)
+		cashScale.Scale = math.clamp((available - gap) / cashWidth, 0.5, 1)
+		local position = Vector2.new(shopRight + gap, openPanel.AbsolutePosition.Y + 6)
+		local offset = (position - signs.AbsolutePosition) / signsScale.Scale
+		cash.Position = UDim2.fromOffset(offset.X, offset.Y)
 	else
 		cash.Position = UDim2.fromOffset(32, 96)
 	end
 end
+encyclopedia:GetPropertyChangedSignal("Visible"):Connect(updateShopVisibility)
+signs:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateShopVisibility)
 
 local function watchShopPanel(instance)
 	if not instance:IsA("ScrollingFrame") then return end
@@ -295,11 +322,15 @@ local function watchShopPanel(instance)
 
 	local visibility = panel:GetPropertyChangedSignal("Visible"):Connect(updateShopVisibility)
 	local enabled = screen:GetPropertyChangedSignal("Enabled"):Connect(updateShopVisibility)
+	local position = panel:GetPropertyChangedSignal("AbsolutePosition"):Connect(updateShopVisibility)
+	local size = panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateShopVisibility)
 	shopPanels[panel] = true
 	panel.AncestryChanged:Connect(function()
 		if panel.Parent ~= screen or screen.Parent ~= playerGui then
 			visibility:Disconnect()
 			enabled:Disconnect()
+			position:Disconnect()
+			size:Disconnect()
 			shopPanels[panel] = nil
 			updateShopVisibility()
 		end
@@ -341,6 +372,7 @@ local function updateLayout()
 	travel.Position = UDim2.new(1, -12, 1, if width < 940 then -110 else -14)
 	updateTravelLabel()
 	audioButton.Position = UDim2.new(0, 12, 1, if width < 940 then -110 else -14)
+	bookButton.Position = UDim2.new(0, 64, 1, if width < 940 then -110 else -14)
 	audioPanel.Position = UDim2.new(0, 12, 1, if width < 940 then -162 else -105)
 	audioPanelScale.Scale = math.clamp((width - 24) / 292, 0.65, 1)
 	updateShopVisibility()
